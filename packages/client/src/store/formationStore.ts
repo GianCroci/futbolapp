@@ -1,3 +1,4 @@
+let fetchVersion = 0;
 import { create } from 'zustand';
 import api from '../services/api';
 import { Formation, FormationPlayer } from '../types';
@@ -13,31 +14,65 @@ export interface SlotAssignment {
 
 interface FormationState {
   formations: Formation[];
-  currentFormation: (Formation & { players: (FormationPlayer & { player: { name: string; dorsal: number | null } })[] }) | null;
+  currentFormation:
+    | (Formation & {
+        players: (FormationPlayer & { player: { name: string; dorsal: number | null } })[];
+      })
+    | null;
   isLoading: boolean;
   error: string | null;
-  fetchFormations: (teamId: string) => Promise<void>;
+  nextCursor: string | null;
+  isLoadingMore: boolean;
+  fetchFormations: (teamId: string, append?: boolean) => Promise<void>;
   fetchFormation: (teamId: string, formationId: string) => Promise<void>;
-  createFormation: (teamId: string, data: {
-    name: string;
-    formationType?: string | null;
-    matchDate?: string | null;
-    scoreHome?: number | null;
-    scoreAway?: number | null;
-    opponent?: string | null;
-    players: { playerId: string; positionX: number; positionY: number; slotPosition: string; isSubstitute?: boolean; subInMinute?: number | null; subOutMinute?: number | null }[];
-  }) => Promise<void>;
-  updateFormation: (teamId: string, formationId: string, data: {
-    name: string;
-    formationType?: string | null;
-    matchDate?: string | null;
-    scoreHome?: number | null;
-    scoreAway?: number | null;
-    opponent?: string | null;
-    players: { playerId: string; positionX: number; positionY: number; slotPosition: string; isSubstitute?: boolean; subInMinute?: number | null; subOutMinute?: number | null }[];
-  }) => Promise<void>;
+  createFormation: (
+    teamId: string,
+    data: {
+      name: string;
+      formationType?: string | null;
+      matchDate?: string | null;
+      scoreHome?: number | null;
+      scoreAway?: number | null;
+      opponent?: string | null;
+      players: {
+        playerId: string;
+        positionX: number;
+        positionY: number;
+        slotPosition: string;
+        isSubstitute?: boolean;
+        subInMinute?: number | null;
+        subOutMinute?: number | null;
+      }[];
+    },
+  ) => Promise<void>;
+  updateFormation: (
+    teamId: string,
+    formationId: string,
+    data: {
+      name: string;
+      formationType?: string | null;
+      matchDate?: string | null;
+      scoreHome?: number | null;
+      scoreAway?: number | null;
+      opponent?: string | null;
+      players: {
+        playerId: string;
+        positionX: number;
+        positionY: number;
+        slotPosition: string;
+        isSubstitute?: boolean;
+        subInMinute?: number | null;
+        subOutMinute?: number | null;
+      }[];
+    },
+  ) => Promise<void>;
   deleteFormation: (teamId: string, formationId: string) => Promise<void>;
-  updatePlayerRating: (teamId: string, formationId: string, playerId: string, rating: number | null) => Promise<void>;
+  updatePlayerRating: (
+    teamId: string,
+    formationId: string,
+    playerId: string,
+    rating: number | null,
+  ) => Promise<void>;
   updateComments: (teamId: string, formationId: string, comments: string | null) => Promise<void>;
   clearError: () => void;
 }
@@ -47,26 +82,34 @@ export const useFormationStore = create<FormationState>((set, get) => ({
   currentFormation: null,
   isLoading: false,
   error: null,
+  nextCursor: null,
+  isLoadingMore: false,
 
   clearError: () => set({ error: null }),
 
-  fetchFormations: async (teamId: string) => {
-    set({ isLoading: true, error: null });
+  fetchFormations: async (teamId: string, append = false) => {
+    const version = ++fetchVersion;
+    set({ isLoading: !append, isLoadingMore: append, error: null, ...(!append && { formations: [], nextCursor: null }) });
     try {
-      const response = await api.get(`/teams/${teamId}/formations`);
-      set({ formations: response.data, isLoading: false });
+      const response = await api.get(`/teams/${teamId}/formations`, { params: { limit: 24, ...(append && { cursor: get().nextCursor }) } });
+      if (version !== fetchVersion) return;
+      set({ formations: append ? [...get().formations, ...response.data] : response.data, nextCursor: response.headers['x-next-cursor'] || null, isLoading: false, isLoadingMore: false });
     } catch (error: unknown) {
+      if (version !== fetchVersion) return;
       const message = error instanceof Error ? error.message : 'Error al cargar formaciones';
-      set({ error: message, isLoading: false });
+      set({ error: message, isLoading: false, isLoadingMore: false });
     }
   },
 
   fetchFormation: async (teamId: string, formationId: string) => {
-    set({ isLoading: true, error: null });
+    const version = ++fetchVersion;
+    set({ isLoading: true, error: null, currentFormation: null });
     try {
       const response = await api.get(`/teams/${teamId}/formations/${formationId}`);
+      if (version !== fetchVersion) return;
       set({ currentFormation: response.data, isLoading: false });
     } catch (error: unknown) {
+      if (version !== fetchVersion) return;
       const message = error instanceof Error ? error.message : 'Error al cargar la formación';
       set({ error: message, isLoading: false });
     }
@@ -93,14 +136,17 @@ export const useFormationStore = create<FormationState>((set, get) => ({
   },
 
   updatePlayerRating: async (teamId, formationId, playerId, rating) => {
-    const response = await api.patch(`/teams/${teamId}/formations/${formationId}/players/${playerId}/rating`, { rating });
+    const response = await api.patch(
+      `/teams/${teamId}/formations/${formationId}/players/${playerId}/rating`,
+      { rating },
+    );
     set((state) => {
       if (!state.currentFormation || state.currentFormation.id !== formationId) return {};
       return {
         currentFormation: {
           ...state.currentFormation,
           players: state.currentFormation.players.map((fp) =>
-            fp.playerId === playerId ? { ...fp, rating: response.data.rating } : fp
+            fp.playerId === playerId ? { ...fp, rating: response.data.rating } : fp,
           ),
         },
       } as Partial<FormationState>;
@@ -109,13 +155,22 @@ export const useFormationStore = create<FormationState>((set, get) => ({
 
   updateComments: async (teamId, formationId, comments) => {
     const response = await api.patch(`/teams/${teamId}/formations/${formationId}`, { comments });
-    set((state) => ({
-      currentFormation: state.currentFormation?.id === formationId
-        ? { ...state.currentFormation, comments: response.data.comments }
-        : state.currentFormation,
-      formations: state.formations.map((f) =>
-        f.id === formationId ? { ...f, comments: response.data.comments } : f
-      ),
-    } as Partial<FormationState>));
+    set(
+      (state) =>
+        ({
+          currentFormation:
+            state.currentFormation?.id === formationId
+              ? { ...state.currentFormation, comments: response.data.comments }
+              : state.currentFormation,
+          formations: state.formations.map((f) =>
+            f.id === formationId ? { ...f, comments: response.data.comments } : f,
+          ),
+        }) as Partial<FormationState>,
+    );
   },
 }));
+
+window.addEventListener('futbolapp:logout', () => {
+  fetchVersion++;
+  useFormationStore.setState(useFormationStore.getInitialState(), true);
+});

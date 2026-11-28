@@ -40,26 +40,57 @@ enum MatchEventType {
   SUB_OUT
 }
 
+enum AccountPlan {
+  FREE
+  SILVER
+  GOLD
+}
+
 model User {
   id        String   @id @default(uuid())
   auth0Id   String   @unique
   email     String   @unique
   name      String?
   picture   String?
+  plan      AccountPlan @default(FREE)
+  lastSeenAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   teams     Team[]
+  memberships TeamMember[]
+
+  @@index([lastSeenAt])
+}
+
+model AdminPlanChange {
+  id String @id @default(uuid())
+  actorId String
+  targetId String
+  previousPlan AccountPlan
+  nextPlan AccountPlan
+  createdAt DateTime @default(now())
+
+  @@index([targetId, createdAt])
 }
 
 model Team {
   id            String          @id @default(uuid())
   name          String
+  season        String          @default("2026")
+  competition   String?
+  matchDuration Int             @default(90)
+  starters      Int             @default(11)
+  maxSubs       Int             @default(12)
   userId        String
   user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   players       Player[]
   formations    Formation[]
   fixtureImage  String?
   fixtureEntries FixtureEntry[]
+  trainingSessions TrainingSession[]
+  trainingWeeks TrainingWeek[]
+  members TeamMember[]
+  invitations TeamInvitation[]
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
@@ -73,6 +104,7 @@ model FixtureEntry {
   matchDay  Int?
   date      String?
   opponent  String
+  formations Formation[]
   location  String?
   scoreHome Int?
   scoreAway Int?
@@ -85,6 +117,13 @@ model FixtureEntry {
 model Player {
   id              String             @id @default(uuid())
   name            String
+  archivedAt      DateTime?
+  availability    String             @default("AVAILABLE")
+  preferredFoot   String?
+  alternatePositions String[]        @default([])
+  notes           String?
+  attendance      TrainingAttendance[]
+  callups         CallupResponse[]
   position        Position
   dorsal          Int?
   teamId          String
@@ -104,6 +143,14 @@ model Player {
 model Formation {
   id            String             @id @default(uuid())
   name          String
+  status        String             @default("DRAFT")
+  season        String             @default("2026")
+  location      String             @default("LOCAL")
+  duration      Int                @default(90)
+  fixtureEntryId String?
+  fixtureEntry  FixtureEntry?      @relation(fields: [fixtureEntryId], references: [id], onDelete: SetNull)
+  videoUrl      String?
+  videoNotes    String?
   date          DateTime           @default(now())
   formationType FormationType?
   matchDate     DateTime?
@@ -118,8 +165,10 @@ model Formation {
   players       FormationPlayer[]
   events        MatchEvent[]
   substitutions Substitution[]
+  callups CallupResponse[]
 
   @@index([teamId])
+  @@index([teamId, matchDate])
 }
 
 model FormationPlayer {
@@ -177,6 +226,7 @@ model Injury {
   injuryType    String
   incidentDate  DateTime
   recoveryDate  DateTime?
+  expectedRecoveryDate DateTime?
   notes         String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -187,12 +237,35 @@ model Injury {
   @@index([teamId])
 }
 
+model TrainingWeek {
+  id String @id @default(uuid())
+  userId String
+  teamId String?
+  team Team? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  name String
+  startDate DateTime
+  objective String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sessions TrainingSession[]
+
+  @@index([userId, startDate])
+  @@index([teamId])
+}
+
 model TrainingSession {
   id           String          @id @default(uuid())
   userId       String
   name         String
+  teamId       String?
+  team         Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  objective    String?
+  location     String?
+  attendance   TrainingAttendance[]
   date         DateTime
   generalNotes String?
+  weekId String?
+  week TrainingWeek? @relation(fields: [weekId], references: [id], onDelete: SetNull)
   diagram      Json?
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
@@ -200,6 +273,7 @@ model TrainingSession {
   stages       TrainingStage[]
 
   @@index([userId])
+  @@index([weekId, date])
 }
 
 model TrainingStage {
@@ -208,6 +282,9 @@ model TrainingStage {
   name      String
   order     Int
   notes     String?
+  duration  Int             @default(15)
+  objective String?
+  exercises Json?
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
 
@@ -221,8 +298,57 @@ model ExerciseTemplate {
   userId    String
   name      String
   diagram   Json
+  objective String?
+  duration  Int      @default(15)
+  playerCount Int?
+  materials String?
+  tags      String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([userId])
+}
+
+model TrainingAttendance {
+  id        String @id @default(uuid())
+  sessionId String
+  session   TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  playerId  String
+  player    Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  status    String @default("PENDING")
+
+  @@unique([sessionId, playerId])
+  @@index([playerId])
+}
+
+model TeamMember {
+  id String @id @default(uuid())
+  teamId String
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role String @default("VIEWER")
+  @@unique([teamId, userId])
+  @@index([userId])
+}
+
+model TeamInvitation {
+  id String @id @default(uuid())
+  teamId String
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  tokenHash String @unique
+  role String
+  expiresAt DateTime
+}
+
+model CallupResponse {
+  id String @id @default(uuid())
+  formationId String
+  formation Formation @relation(fields: [formationId], references: [id], onDelete: Cascade)
+  playerId String
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  tokenHash String @unique
+  status String @default("PENDING")
+  updatedAt DateTime @updatedAt
+  @@unique([formationId, playerId])
 }

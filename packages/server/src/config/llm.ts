@@ -33,7 +33,7 @@ export function getLLMConfig(): LLMConfig {
   return {
     provider: process.env.LLM_PROVIDER || 'gemini',
     apiKey: process.env.GEMINI_API_KEY || '',
-    model: process.env.LLM_MODEL || 'gemini-2.0-flash',
+    model: process.env.LLM_MODEL || '',
   };
 }
 
@@ -41,7 +41,9 @@ export function getLLMConfig(): LLMConfig {
 // middleware/error.ts maps them to the documented HTTP status contract.
 export class LLMConfigError extends Error {
   statusCode = 503;
-  constructor(message = 'El asistente de IA no está configurado: falta GEMINI_API_KEY en el entorno del servidor') {
+  constructor(
+    message = 'El análisis con IA no está disponible. Contactá al administrador e intentá más tarde.',
+  ) {
     super(message);
     this.name = 'LLMConfigError';
   }
@@ -49,7 +51,9 @@ export class LLMConfigError extends Error {
 
 export class LLMRateLimitError extends Error {
   statusCode = 429;
-  constructor(message = 'El proveedor de IA está temporalmente saturado. Intente nuevamente en unos minutos.') {
+  constructor(
+    message = 'El proveedor de IA está temporalmente saturado. Intente nuevamente en unos minutos.',
+  ) {
     super(message);
     this.name = 'LLMRateLimitError';
   }
@@ -57,7 +61,9 @@ export class LLMRateLimitError extends Error {
 
 export class LLMUpstreamError extends Error {
   statusCode = 502;
-  constructor(message = 'El proveedor de IA no pudo procesar la consulta. Intente nuevamente más tarde.') {
+  constructor(
+    message = 'El proveedor de IA no pudo procesar la consulta. Intente nuevamente más tarde.',
+  ) {
     super(message);
     this.name = 'LLMUpstreamError';
   }
@@ -74,12 +80,19 @@ class GeminiProvider implements LLMProvider {
         {
           systemInstruction: { parts: [{ text: system }] },
           contents: [
-            ...(history ?? []).map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
+            ...(history ?? []).map((m) => ({
+              role: m.role === 'assistant' ? 'model' : 'user',
+              parts: [{ text: m.text }],
+            })),
             { role: 'user', parts: [{ text: prompt }] },
           ],
           generationConfig: { temperature: 0.2, maxOutputTokens: 8192 },
         },
-        { headers: { 'x-goog-api-key': this.config.apiKey } }
+        {
+          headers: { 'x-goog-api-key': this.config.apiKey },
+          timeout: 30000,
+          maxContentLength: 1024 * 1024,
+        },
       );
     } catch (error) {
       if (axios.isAxiosError(error)) {
@@ -92,8 +105,7 @@ class GeminiProvider implements LLMProvider {
     }
 
     const candidates = response.data?.candidates as
-      | Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>
-      | undefined;
+      Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }> | undefined;
     const candidate = candidates?.[0];
     const text = candidate?.content?.parts?.map((part) => part.text ?? '').join('') ?? '';
 
@@ -101,7 +113,7 @@ class GeminiProvider implements LLMProvider {
     // output budget, surface a clear error instead of a partial response.
     if (candidate?.finishReason === 'MAX_TOKENS') {
       throw new LLMUpstreamError(
-        'El proveedor de IA alcanzó el límite de longitud de la respuesta. Intente con una pregunta más acotada.'
+        'El proveedor de IA alcanzó el límite de longitud de la respuesta. Intente con una pregunta más acotada.',
       );
     }
 
@@ -114,7 +126,7 @@ class GeminiProvider implements LLMProvider {
 
 export function getProvider(): LLMProvider {
   const config = getLLMConfig();
-  if (!config.apiKey) {
+  if (!config.apiKey || !config.model) {
     throw new LLMConfigError();
   }
   if (config.provider === 'gemini') {

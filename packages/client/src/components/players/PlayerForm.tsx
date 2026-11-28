@@ -1,5 +1,5 @@
 import { Modal } from '../common/Modal';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 export const PLAYER_POSITIONS = [
   { value: 'ARQUERO', label: 'Arquero' },
@@ -29,6 +29,15 @@ export function PlayerForm({ isOpen, onClose, onSubmit, initialData, title }: Pl
   const [dorsal, setDorsal] = useState<string>(initialData?.dorsal?.toString() || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setName(initialData?.name || '');
+      setPosition(initialData?.position || '');
+      setDorsal(initialData?.dorsal?.toString() || '');
+      setError(null);
+    }
+  }, [isOpen, initialData?.name, initialData?.position, initialData?.dorsal]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,9 +124,7 @@ export function PlayerForm({ isOpen, onClose, onSubmit, initialData, title }: Pl
           <p className="text-xs text-gray-400 mt-1">Número entre 1 y 99 (opcional)</p>
         </div>
 
-        {error && (
-          <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>
-        )}
+        {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
 
         <div className="flex justify-end gap-3 pt-2">
           <button

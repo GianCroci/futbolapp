@@ -33,7 +33,11 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
     }
 
     // Verify formation belongs to user's team
-    const formation = await getFormation(teamId, formationId, authReq.user!.userId);
+    const formation = await getFormation(
+      teamId,
+      formationId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (!formation) {
       res.status(404).json({ error: 'Formación no encontrada' });
       return;
@@ -65,7 +69,11 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     const formationId = req.params.formationId as string;
     const teamId = req.params.teamId as string;
 
-    const formation = await getFormation(teamId, formationId, authReq.user!.userId);
+    const formation = await getFormation(
+      teamId,
+      formationId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (!formation) {
       res.status(404).json({ error: 'Formación no encontrada' });
       return;
@@ -86,7 +94,11 @@ router.delete('/:id', async (req: Request, res: Response, next: NextFunction) =>
     const subId = req.params.id as string;
     const teamId = req.params.teamId as string;
 
-    const formation = await getFormation(teamId, formationId, authReq.user!.userId);
+    const formation = await getFormation(
+      teamId,
+      formationId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (!formation) {
       res.status(404).json({ error: 'Formación no encontrada' });
       return;

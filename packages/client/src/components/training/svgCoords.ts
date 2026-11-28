@@ -3,7 +3,11 @@
  * coordinates using the SVG CTM. Correct even when the element letterboxes
  * the drawing (preserveAspectRatio="xMidYMid meet").
  */
-export function clientToViewBox(svg: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } {
+export function clientToViewBox(
+  svg: SVGSVGElement,
+  clientX: number,
+  clientY: number,
+): { x: number; y: number } {
   const pt = svg.createSVGPoint();
   pt.x = clientX;
   pt.y = clientY;
@@ -13,8 +17,8 @@ export function clientToViewBox(svg: SVGSVGElement, clientX: number, clientY: nu
     const rect = svg.getBoundingClientRect();
     const vb = svg.viewBox.baseVal;
     return {
-      x: ((clientX - rect.left) / rect.width) * vb.width,
-      y: ((clientY - rect.top) / rect.height) * vb.height,
+      x: vb.x + ((clientX - rect.left) / rect.width) * vb.width,
+      y: vb.y + ((clientY - rect.top) / rect.height) * vb.height,
     };
   }
   const p = pt.matrixTransform(ctm.inverse());

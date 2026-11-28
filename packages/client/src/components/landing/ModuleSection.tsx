@@ -1,79 +1,32 @@
-import { motion, type Variants } from 'motion/react';
-import { LandingCTAButton } from './LandingCTAButton';
 import { FeatureCard } from './FeatureCard';
-import type { LandingModule } from './landingCopy';
-
-const reveal: Variants = {
-  hidden: { opacity: 0, y: 32 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { type: 'spring', stiffness: 100, damping: 22 },
-  },
-};
+import { landingCopy, type LandingModule } from './landingCopy';
 
 interface ModuleSectionProps {
   module: LandingModule;
-  /** Alternate the content/preview order on desktop (md:order-*) */
   reversed?: boolean;
 }
 
-/**
- * One landing module: header (icon + es-AR title + one-sentence desc),
- * feature card grid, animated preview and a Google CTA (SC-LAND-6).
- * Scroll-triggered reveal via motion `whileInView` (once).
- */
 export function ModuleSection({ module, reversed = false }: ModuleSectionProps) {
   const Preview = module.preview;
-  const cardColumns =
-    module.features.length === 4
-      ? 'sm:grid-cols-2 lg:grid-cols-4'
-      : 'sm:grid-cols-2 lg:grid-cols-3';
-
   return (
-    <section id={module.id} className="py-16 sm:py-20">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid gap-12 md:grid-cols-2 md:items-center">
-          <motion.div
-            variants={reveal}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: '-80px' }}
-            className={reversed ? 'md:order-2' : undefined}
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-green-100 text-green-700 flex items-center justify-center shrink-0">
-                <module.icon className="w-6 h-6" aria-hidden="true" />
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900">
-                {module.title}
-              </h2>
-            </div>
-            <p className="mt-4 text-lg text-gray-600">{module.desc}</p>
-
-            <div className={`grid gap-4 mt-8 ${cardColumns}`}>
-              {module.features.map((feature) => (
-                <FeatureCard key={feature.title} {...feature} />
-              ))}
-            </div>
-
-            <div className="mt-8">
-              <LandingCTAButton />
-            </div>
-          </motion.div>
-
-          <motion.div
-            variants={reveal}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, margin: '-80px' }}
-            className={reversed ? 'md:order-1' : undefined}
-          >
-            <div className="rounded-2xl border border-green-100 bg-white p-4 sm:p-6 shadow-lg">
-              <Preview />
-            </div>
-          </motion.div>
+    <section id={module.id} aria-labelledby={`${module.id}-title`} className={reversed ? 'bg-[var(--club-grass)]' : 'bg-[var(--club-surface)]'}>
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-2 lg:items-center lg:gap-20">
+        <div className={reversed ? 'lg:order-2' : undefined}>
+          <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-moss-600">{module.eyebrow}</p>
+          <h2 id={`${module.id}-title`} className="font-display text-3xl leading-tight tracking-tight text-moss-900 sm:text-4xl">{module.title}</h2>
+          <p className="mt-4 text-base leading-relaxed text-moss-700">{module.desc}</p>
+          <div className="mt-6 divide-y divide-moss-900/15">
+            {module.features.map((feature) => <FeatureCard key={feature.title} {...feature} />)}
+          </div>
         </div>
+        <figure className={`min-w-0 ${reversed ? 'lg:order-1' : ''}`}>
+          <div className="rounded-2xl bg-moss-900 p-5 shadow-lg sm:p-8">
+            <div className="mb-6 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-sage"><module.icon className="h-4 w-4" aria-hidden="true" />{module.previewTitle}</div>
+            <Preview />
+            <p className="mt-6 border-t border-chalk/20 pt-4 text-sm leading-relaxed text-chalk">{module.previewNote}</p>
+          </div>
+          <figcaption className="mt-3 text-xs leading-relaxed text-moss-700">{landingCopy.workspace.example}</figcaption>
+        </figure>
       </div>
     </section>
   );

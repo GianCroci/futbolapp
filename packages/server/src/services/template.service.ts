@@ -1,6 +1,5 @@
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '../config/prisma';
+import { text, badRequest, validItems } from '../utils/validation';
 
 export async function getAllByUser(userId: string) {
   return prisma.exerciseTemplate.findMany({
@@ -10,9 +9,8 @@ export async function getAllByUser(userId: string) {
 }
 
 export async function create(userId: string, data: { name: string; diagram: any }) {
-  if (!data.name || typeof data.name !== 'string') {
-    throw new Error('El nombre es requerido');
-  }
+  data.name = text(data.name, 'Nombre');
+  if (!validItems(data.diagram?.items)) badRequest('El diagrama contiene elementos inválidos');
   return prisma.exerciseTemplate.create({
     data: {
       userId,

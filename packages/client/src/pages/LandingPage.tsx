@@ -5,6 +5,7 @@ import { MODULES } from '../components/landing/landingCopy';
 import { LandingHero } from '../components/landing/LandingHero';
 import { ModuleSection } from '../components/landing/ModuleSection';
 import { LandingFooter } from '../components/landing/LandingFooter';
+import { GettingStarted, LandingClosing } from '../components/landing/GettingStarted';
 
 /**
  * Public landing for logged-out users. `isAuthenticated` comes from the
@@ -23,11 +24,13 @@ export default function LandingPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="bg-white">
+      <main className="bg-[var(--club-surface)]">
         <LandingHero />
+        <GettingStarted />
         {MODULES.map((module, index) => (
           <ModuleSection key={module.id} module={module} reversed={index % 2 === 1} />
         ))}
+        <LandingClosing />
         <LandingFooter />
       </main>
     </MotionConfig>

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
+import { errorMessage } from '../../services/api';
 
 interface TeamFormProps {
   isOpen: boolean;
@@ -14,6 +15,13 @@ export function TeamForm({ isOpen, onClose, onSubmit, initialName, title }: Team
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (isOpen) {
+      setName(initialName || '');
+      setError(null);
+    }
+  }, [isOpen, initialName]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -26,8 +34,7 @@ export function TeamForm({ isOpen, onClose, onSubmit, initialName, title }: Team
       setName('');
       onClose();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Error al guardar el equipo';
-      setError(message);
+      setError(errorMessage(err, 'Error al guardar el equipo'));
     } finally {
       setIsSubmitting(false);
     }
@@ -52,9 +59,7 @@ export function TeamForm({ isOpen, onClose, onSubmit, initialName, title }: Team
           />
         </div>
 
-        {error && (
-          <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>
-        )}
+        {error && <p className="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{error}</p>}
 
         <div className="flex justify-end gap-3 pt-2">
           <button

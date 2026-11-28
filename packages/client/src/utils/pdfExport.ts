@@ -13,7 +13,7 @@ const EVENT_LABELS: Record<MatchEventType, string> = {
 
 function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return 'Sin fecha';
-  return new Date(dateStr).toLocaleDateString('es-AR', {
+  return new Date(dateStr.slice(0, 10) + 'T12:00:00').toLocaleDateString('es-AR', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -31,7 +31,19 @@ function formatDateTime(dateStr: string): string {
 }
 
 export async function exportFormationPdf(
-  formation: Formation & { players: Array<{ playerId: string; slotPosition: string; positionX: number; positionY: number; rating?: number | null; isSubstitute?: boolean; subInMinute?: number | null; subOutMinute?: number | null; player?: { name: string; dorsal: number | null } }> },
+  formation: Formation & {
+    players: Array<{
+      playerId: string;
+      slotPosition: string;
+      positionX: number;
+      positionY: number;
+      rating?: number | null;
+      isSubstitute?: boolean;
+      subInMinute?: number | null;
+      subOutMinute?: number | null;
+      player?: { name: string; dorsal: number | null };
+    }>;
+  },
   events: MatchEvent[],
   substitutions: Substitution[],
   playerNames: Record<string, string>,
@@ -42,12 +54,25 @@ export async function exportFormationPdf(
   const margin = 15;
   const contentWidth = pageWidth - margin * 2;
   let y = margin;
+  const checkNewPage = (needed: number) => {
+    if (y + needed > doc.internal.pageSize.getHeight() - margin) {
+      doc.addPage();
+      y = margin;
+    }
+  };
+  const wrappedText = (value: string, width = contentWidth - 4, lineHeight = 5, inset = 2) => {
+    for (const line of doc.splitTextToSize(value, width)) {
+      checkNewPage(lineHeight + 2);
+      doc.text(line, margin + inset, y + lineHeight);
+      y += lineHeight;
+    }
+  };
 
   // --- Header ---
   doc.setFontSize(20);
   doc.setFont('helvetica', 'bold');
-  doc.text(formation.name, margin, y + 6);
-  y += 12;
+  wrappedText(formation.name, contentWidth, 8, 0);
+  y += 4;
 
   doc.setFontSize(10);
   doc.setFont('helvetica', 'normal');
@@ -64,16 +89,21 @@ export async function exportFormationPdf(
   if (formation.matchDate) metaParts.push(formatDate(formation.matchDate));
   if (formation.formationType) {
     const labels: Record<string, string> = {
-      F_4_4_2: '4-4-2', F_4_3_3: '4-3-3', F_3_5_2: '3-5-2',
-      F_4_2_3_1: '4-2-3-1', F_5_3_2: '5-3-2', F_4_1_4_1: '4-1-4-1', F_3_4_3: '3-4-3',
+      F_4_4_2: '4-4-2',
+      F_4_3_3: '4-3-3',
+      F_3_5_2: '3-5-2',
+      F_4_2_3_1: '4-2-3-1',
+      F_5_3_2: '5-3-2',
+      F_4_1_4_1: '4-1-4-1',
+      F_3_4_3: '3-4-3',
     };
     metaParts.unshift(labels[formation.formationType] || formation.formationType);
   }
   if (metaParts.length > 0) {
     doc.setFontSize(10);
     doc.setTextColor(80, 80, 80);
-    doc.text(metaParts.join('  |  '), margin, y + 4);
-    y += 8;
+    wrappedText(metaParts.join('  |  '), contentWidth, 5, 0);
+    y += 3;
   }
 
   y += 4;
@@ -90,9 +120,11 @@ export async function exportFormationPdf(
       const imgData = canvas.toDataURL('image/png');
       const imgAspect = canvas.width / canvas.height;
       const imgWidth = Math.min(contentWidth, 120);
-      const imgHeight = imgWidth / imgAspect;
-      const imgX = (pageWidth - imgWidth) / 2;
-      doc.addImage(imgData, 'PNG', imgX, y, imgWidth, imgHeight);
+      const imgHeight = Math.min(imgWidth / imgAspect, 180);
+      const adjustedWidth = imgHeight * imgAspect;
+      checkNewPage(imgHeight + 8);
+      const imgX = (pageWidth - adjustedWidth) / 2;
+      doc.addImage(imgData, 'PNG', imgX, y, adjustedWidth, imgHeight);
       y += imgHeight + 8;
     } catch {
       // Skip pitch image if capture fails
@@ -100,12 +132,6 @@ export async function exportFormationPdf(
   }
 
   // --- Check if we need a new page ---
-  const checkNewPage = (needed: number) => {
-    if (y + needed > doc.internal.pageSize.getHeight() - margin) {
-      doc.addPage();
-      y = margin;
-    }
-  };
 
   // --- Titulares ---
   const starters = formation.players.filter((p) => !p.isSubstitute);
@@ -126,7 +152,10 @@ export async function exportFormationPdf(
       const rating = fp.rating;
       const label = `${dorsal ? '#' + dorsal : '-'}  ${name}`;
       doc.setTextColor(40, 40, 40);
-      doc.text(label, margin + 2, y + 3);
+      const nameLines = doc.splitTextToSize(label, contentWidth - 48);
+      checkNewPage(nameLines.length * 5 + 2);
+      const actualY = y;
+      doc.text(nameLines, margin + 2, y + 3);
 
       if (rating != null) {
         doc.setFont('helvetica', 'bold');
@@ -136,8 +165,8 @@ export async function exportFormationPdf(
       }
 
       doc.setTextColor(120, 120, 120);
-      doc.text(fp.slotPosition, margin + 60, y + 3);
-      y += 5;
+      doc.text(fp.slotPosition, margin + contentWidth - 40, actualY + 3);
+      y += nameLines.length * 5;
     }
     y += 4;
   }
@@ -162,7 +191,9 @@ export async function exportFormationPdf(
       const minuteInfo = fp.subInMinute != null ? ` (entra min ${fp.subInMinute})` : '';
       const label = `${dorsal ? '#' + dorsal : '-'}  ${name}${minuteInfo}`;
       doc.setTextColor(40, 40, 40);
-      doc.text(label, margin + 2, y + 3);
+      const lines = doc.splitTextToSize(label, contentWidth - 20);
+      checkNewPage(lines.length * 5 + 2);
+      doc.text(lines, margin + 2, y + 3);
 
       if (rating != null) {
         doc.setFont('helvetica', 'bold');
@@ -170,7 +201,7 @@ export async function exportFormationPdf(
         doc.text(`${rating}`, margin + contentWidth - 10, y + 3);
         doc.setFont('helvetica', 'normal');
       }
-      y += 5;
+      y += lines.length * 5;
     }
     y += 4;
   }
@@ -191,8 +222,7 @@ export async function exportFormationPdf(
       const outName = playerNames[sub.playerOutId] ?? sub.playerOutId;
       const inName = playerNames[sub.playerInId] ?? sub.playerInId;
       doc.setTextColor(40, 40, 40);
-      doc.text(`Min ${sub.minute}: ${outName} sale -> ${inName} entra`, margin + 2, y + 3);
-      y += 5;
+      wrappedText(`Min ${sub.minute}: ${outName} sale -> ${inName} entra`);
     }
     y += 4;
   }
@@ -215,8 +245,7 @@ export async function exportFormationPdf(
       const label = EVENT_LABELS[event.eventType] || event.eventType;
       const minuteStr = event.minute != null ? `${event.minute}'` : '';
       doc.setTextColor(40, 40, 40);
-      doc.text(`${minuteStr}  ${name} - ${label}`, margin + 2, y + 3);
-      y += 5;
+      wrappedText(`${minuteStr}  ${name} - ${label}`);
     }
     y += 4;
   }

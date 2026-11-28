@@ -1,3 +1,4 @@
+let fetchVersion = 0;
 import { create } from 'zustand';
 import api from '../services/api';
 import { MatchEvent } from '../types';
@@ -7,8 +8,17 @@ interface MatchEventState {
   isLoading: boolean;
   error: string | null;
   fetchEvents: (teamId: string, formationId: string) => Promise<void>;
-  createEvent: (teamId: string, formationId: string, data: { playerId: string; eventType: string; minute?: number | null }) => Promise<MatchEvent>;
-  updateEvent: (teamId: string, formationId: string, eventId: string, data: { eventType?: string; minute?: number | null }) => Promise<void>;
+  createEvent: (
+    teamId: string,
+    formationId: string,
+    data: { playerId: string; eventType: string; minute?: number | null },
+  ) => Promise<MatchEvent>;
+  updateEvent: (
+    teamId: string,
+    formationId: string,
+    eventId: string,
+    data: { eventType?: string; minute?: number | null },
+  ) => Promise<void>;
   deleteEvent: (teamId: string, formationId: string, eventId: string) => Promise<void>;
   clearEvents: () => void;
 }
@@ -21,11 +31,14 @@ export const useMatchEventStore = create<MatchEventState>((set) => ({
   clearEvents: () => set({ events: [], error: null }),
 
   fetchEvents: async (teamId: string, formationId: string) => {
-    set({ isLoading: true, error: null });
+    const version = ++fetchVersion;
+    set({ isLoading: true, error: null, events: [] });
     try {
       const response = await api.get(`/teams/${teamId}/formations/${formationId}/events`);
+      if (version !== fetchVersion) return;
       set({ events: response.data, isLoading: false });
     } catch (error: unknown) {
+      if (version !== fetchVersion) return;
       const message = error instanceof Error ? error.message : 'Error al cargar eventos';
       set({ error: message, isLoading: false });
     }
@@ -38,7 +51,10 @@ export const useMatchEventStore = create<MatchEventState>((set) => ({
   },
 
   updateEvent: async (teamId, formationId, eventId, data) => {
-    const response = await api.put(`/teams/${teamId}/formations/${formationId}/events/${eventId}`, data);
+    const response = await api.put(
+      `/teams/${teamId}/formations/${formationId}/events/${eventId}`,
+      data,
+    );
     set((state) => ({
       events: state.events.map((e) => (e.id === eventId ? response.data : e)),
     }));
@@ -51,3 +67,8 @@ export const useMatchEventStore = create<MatchEventState>((set) => ({
     }));
   },
 }));
+
+window.addEventListener('futbolapp:logout', () => {
+  fetchVersion++;
+  useMatchEventStore.setState(useMatchEventStore.getInitialState(), true);
+});

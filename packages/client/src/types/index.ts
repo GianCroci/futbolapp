@@ -1,4 +1,6 @@
+import type { FieldItemType as SharedFieldItemType } from '@futbolapp/contracts';
 export interface User {
+  isAdmin?: boolean;
   id: string;
   email: string;
   name: string | null;
@@ -6,8 +8,14 @@ export interface User {
 }
 
 export interface Team {
+  accessRole?: string;
   id: string;
   name: string;
+  season?: string;
+  competition?: string | null;
+  matchDuration?: number;
+  starters?: number;
+  maxSubs?: number;
   userId: string;
   playerCount?: number;
   formationCount?: number;
@@ -21,14 +29,28 @@ export interface Team {
 export interface Player {
   id: string;
   name: string;
+  archivedAt?: string | null;
+  availability?: string;
+  preferredFoot?: string | null;
+  alternatePositions?: string[];
+  notes?: string | null;
   position: string;
   dorsal: number | null;
   teamId: string;
 }
 
 export interface Formation {
+  accessRole?: string;
+  updatedAt?: string;
   id: string;
   name: string;
+  status?: 'DRAFT' | 'PLANNED' | 'PLAYED';
+  season?: string;
+  duration?: number;
+  location?: string;
+  fixtureEntryId?: string | null;
+  videoUrl?: string | null;
+  videoNotes?: string | null;
   date: string;
   formationType: string | null;
   teamId: string;
@@ -119,6 +141,7 @@ export interface Injury {
   injuryType: string;
   incidentDate: string;
   recoveryDate: string | null;
+  expectedRecoveryDate?: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -128,7 +151,8 @@ export interface CreateInjuryPayload {
   playerId: string;
   injuryType: string;
   incidentDate: string;
-  recoveryDate?: string;
+  recoveryDate?: string | null;
+  expectedRecoveryDate?: string | null;
   notes?: string;
 }
 
@@ -137,6 +161,7 @@ export interface UpdateInjuryPayload {
   injuryType?: string;
   incidentDate?: string;
   recoveryDate?: string | null;
+  expectedRecoveryDate?: string | null;
   notes?: string | null;
 }
 
@@ -161,10 +186,26 @@ export interface InsightsResponse {
 }
 
 // Training
+export interface TrainingWeek {
+  id: string;
+  name: string;
+  startDate: string;
+  objective?: string | null;
+  teamId?: string | null;
+  accessRole?: string;
+  _count?: { sessions: number };
+}
 export interface TrainingSession {
+  weekId?: string | null;
+  week?: TrainingWeek | null;
+  accessRole?: string;
   id: string;
   userId: string;
   name: string;
+  teamId?: string | null;
+  objective?: string | null;
+  location?: string | null;
+  attendance?: { playerId: string; status: string }[];
   date: string;
   generalNotes: string | null;
   diagram?: SessionDiagrams | null;
@@ -180,34 +221,51 @@ export interface TrainingStage {
   name: string;
   order: number;
   notes: string | null;
+  duration?: number;
+  objective?: string | null;
+  exercises?: {
+    id: string;
+    name: string;
+    duration: number;
+    objective?: string | null;
+    diagram: FieldDiagram;
+  }[];
   createdAt: string;
   updatedAt: string;
 }
 
 export interface CreateTrainingSessionPayload {
+  weekId?: string | null;
   name: string;
+  teamId?: string | null;
+  objective?: string | null;
+  location?: string | null;
   date: string;
   generalNotes?: string | null;
 }
 
 export interface UpdateTrainingSessionPayload {
+  weekId?: string | null;
   name?: string;
+  teamId?: string | null;
+  objective?: string | null;
+  location?: string | null;
   date?: string;
   generalNotes?: string | null;
   diagram?: SessionDiagrams | null;
 }
 
 // Exercise Templates
-export type FieldItemType = 'cone' | 'ball' | 'arrow' | 'player';
+export type FieldItemType = SharedFieldItemType;
 
 export interface FieldItem {
   id: string;
   type: FieldItemType;
-  x: number;       // 0-100 percentage
-  y: number;       // 0-100 percentage
+  x: number; // 0-100 percentage
+  y: number; // 0-100 percentage
   rotation: number; // 0-360 degrees
-  scale?: number;   // 0.5-3, for cone/ball/player
-  length?: number;  // for arrow: line length in viewBox units (default 10)
+  scale?: number; // 0.5-3, for cone/ball/player
+  length?: number; // for arrow: line length in viewBox units (default 10)
   label?: string;
 }
 
@@ -229,6 +287,11 @@ export interface ExerciseTemplate {
   id: string;
   userId: string;
   name: string;
+  objective?: string | null;
+  duration?: number;
+  playerCount?: number | null;
+  materials?: string | null;
+  tags?: string[];
   diagram: FieldDiagram;
   createdAt: string;
   updatedAt: string;
@@ -242,5 +305,8 @@ export interface CreateTrainingStagePayload {
 
 export interface UpdateTrainingStagePayload {
   name?: string;
+  duration?: number;
+  objective?: string | null;
+  exerciseIds?: string[];
   notes?: string | null;
 }

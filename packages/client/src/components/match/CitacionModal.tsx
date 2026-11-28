@@ -31,18 +31,23 @@ const AVAILABLE_VARS = [
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return 'A confirmar';
-  return new Date(dateStr).toLocaleDateString('es-AR', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+  return new Date(dateStr.slice(0, 10) + 'T12:00:00').toLocaleDateString('es-AR', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
   });
 }
 
 function buildPlantel(players: Player[]): string {
-  return players
-    .map((p) => `#${p.dorsal ?? '?'} ${p.name}`)
-    .join('\n');
+  return players.map((p) => `#${p.dorsal ?? '?'} ${p.name}`).join('\n');
 }
 
-function fillTemplate(template: string, plantel: string, context: { rival: string; fecha: string }): string {
+function fillTemplate(
+  template: string,
+  plantel: string,
+  context: { rival: string; fecha: string },
+): string {
   return template
     .replace(/\{plantel\}/g, plantel)
     .replace(/\{rival\}/g, context.rival)
@@ -59,10 +64,13 @@ export function CitacionModal({
   const [template, setTemplate] = useState(DEFAULT_TEMPLATE);
   const [copied, setCopied] = useState(false);
 
-  const context = useMemo(() => ({
-    rival: opponent ?? 'A confirmar',
-    fecha: formatDate(matchDate),
-  }), [opponent, matchDate]);
+  const context = useMemo(
+    () => ({
+      rival: opponent ?? 'A confirmar',
+      fecha: formatDate(matchDate),
+    }),
+    [opponent, matchDate],
+  );
 
   const plantel = useMemo(() => buildPlantel(players), [players]);
 

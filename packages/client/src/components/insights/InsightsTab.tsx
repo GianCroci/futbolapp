@@ -10,10 +10,11 @@ interface InsightsTabProps {
 }
 
 // R9: mirrors the server-side question limit (routes/insights.ts MAX_QUESTION_LENGTH).
-const MAX_QUESTION_LENGTH = 1000;
+import { MAX_QUESTION_LENGTH } from '@futbolapp/contracts';
 
 // R8: privacy disclosure — questions and aggregated team data leave the device.
-const DISCLOSURE_COPY = 'Las preguntas y los datos del equipo se envían a un proveedor de IA externo.';
+const DISCLOSURE_COPY =
+  'Las preguntas y los datos del equipo se envían a un proveedor de IA externo.';
 
 const SUGGESTED_QUESTIONS = [
   '¿Qué dupla de centrales tuvo mejores resultados?',
@@ -83,8 +84,8 @@ export function InsightsTab({ teamId }: InsightsTabProps) {
         <div className="flex items-start gap-2.5 mx-5 mt-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <p>
-            El asistente de IA no está configurado. Configurá la API key de Gemini en el servidor para
-            habilitar esta función.
+            El análisis con IA no está disponible en este momento. Contactá al administrador del
+            equipo o intentá más tarde.
           </p>
         </div>
       )}

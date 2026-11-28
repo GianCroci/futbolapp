@@ -1,17 +1,72 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import * as trainingService from '../services/training.service';
+import { integer } from '../utils/validation';
+import { listWeeks, saveWeek, removeWeek } from '../services/trainingWeeks.service';
 
 const router = Router();
 
 router.use(requireAuth);
 
+router.get('/weeks', async (req, res, next) => {
+  try {
+    res.json(await listWeeks((req as AuthRequest).user!.userId));
+  } catch (e) {
+    next(e);
+  }
+});
+router.post('/weeks', async (req, res, next) => {
+  try {
+    res.status(201).json(await saveWeek((req as AuthRequest).user!.userId, req.body));
+  } catch (e) {
+    next(e);
+  }
+});
+router.put('/weeks/:weekId', async (req, res, next) => {
+  try {
+    const week = await saveWeek(
+      (req as AuthRequest).user!.userId,
+      req.body,
+      req.params.weekId as string,
+    );
+    if (!week) {
+      res.status(404).json({ error: 'Semana no encontrada' });
+      return;
+    }
+    res.json(week);
+  } catch (e) {
+    next(e);
+  }
+});
+router.delete('/weeks/:weekId', async (req, res, next) => {
+  try {
+    const removed = await removeWeek(
+      (req as AuthRequest).user!.userId,
+      req.params.weekId as string,
+    );
+    if (!removed) {
+      res.status(404).json({ error: 'Semana no encontrada' });
+      return;
+    }
+    res.status(204).send();
+  } catch (e) {
+    next(e);
+  }
+});
+
 // GET /api/training-sessions — get all sessions for the authenticated user
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const authReq = req as AuthRequest;
-    const sessions = await trainingService.getAllByUser(authReq.user!.userId);
-    res.json(sessions);
+    const limit = req.query.limit ? integer(Number(req.query.limit), 'Límite', 1, 100) : 24;
+    const sessions = await trainingService.getAllByUser(
+      authReq.user!.userId,
+      limit,
+      typeof req.query.cursor === 'string' ? req.query.cursor : undefined,
+      typeof req.query.weekId === 'string' ? req.query.weekId : undefined,
+    );
+    if (sessions.length > limit) res.setHeader('X-Next-Cursor', sessions[limit - 1].id);
+    res.json(sessions.slice(0, limit));
   } catch (error) {
     next(error);
   }
@@ -21,7 +76,7 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
 router.post('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const authReq = req as AuthRequest;
-    const { name, date, generalNotes } = req.body;
+    const { name, date, generalNotes, teamId, objective, location, weekId } = req.body;
 
     if (!name || typeof name !== 'string') {
       res.status(400).json({ error: 'El nombre de la sesión es requerido' });
@@ -32,7 +87,15 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
       return;
     }
 
-    const session = await trainingService.create(authReq.user!.userId, { name, date, generalNotes });
+    const session = await trainingService.create(authReq.user!.userId, {
+      name,
+      weekId,
+      date,
+      generalNotes,
+      teamId,
+      objective,
+      location,
+    });
     res.status(201).json(session);
   } catch (error) {
     next(error);
@@ -62,13 +125,28 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const authReq = req as AuthRequest;
     const id = req.params.id as string;
-    const { name, date, generalNotes, diagram } = req.body;
+    const {
+      name,
+      date,
+      generalNotes,
+      diagram,
+      teamId,
+      objective,
+      location,
+      weekId,
+      expectedUpdatedAt,
+    } = req.body;
 
     const session = await trainingService.update(id, authReq.user!.userId, {
+      expectedUpdatedAt,
+      ...(weekId !== undefined && { weekId }),
       ...(name !== undefined && { name }),
       ...(date !== undefined && { date }),
       ...(generalNotes !== undefined && { generalNotes }),
       ...(diagram !== undefined && { diagram }),
+      ...(teamId !== undefined && { teamId }),
+      ...(objective !== undefined && { objective }),
+      ...(location !== undefined && { location }),
     });
 
     if (!session) {
@@ -131,11 +209,15 @@ router.put('/:id/stages/:stageId', async (req: Request, res: Response, next: Nex
     const authReq = req as AuthRequest;
     const sessionId = req.params.id as string;
     const stageId = req.params.stageId as string;
-    const { name, notes } = req.body;
+    const { name, notes, duration, objective, exerciseIds, expectedUpdatedAt } = req.body;
 
     const stage = await trainingService.updateStage(sessionId, stageId, authReq.user!.userId, {
+      expectedUpdatedAt,
       ...(name !== undefined && { name }),
       ...(notes !== undefined && { notes }),
+      ...(duration !== undefined && { duration }),
+      ...(exerciseIds !== undefined && { exerciseIds }),
+      ...(objective !== undefined && { objective }),
     });
 
     if (!stage) {

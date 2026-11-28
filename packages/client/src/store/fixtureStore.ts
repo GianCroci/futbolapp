@@ -1,3 +1,4 @@
+let fetchVersion = 0;
 import { create } from 'zustand';
 import api from '../services/api';
 import { FixtureEntry, FixtureData } from '../types';
@@ -21,11 +22,18 @@ export const useFixtureStore = create<FixtureState>((set) => ({
   error: null,
 
   fetchFixtures: async (teamId: string) => {
-    set({ isLoading: true, error: null });
+    const version = ++fetchVersion;
+    set({ isLoading: true, error: null, entries: [], fixtureImage: null });
     try {
       const response = await api.get<FixtureData>(`/teams/${teamId}/fixtures`);
-      set({ entries: response.data.entries, fixtureImage: response.data.fixtureImage, isLoading: false });
+      if (version !== fetchVersion) return;
+      set({
+        entries: response.data.entries,
+        fixtureImage: response.data.fixtureImage,
+        isLoading: false,
+      });
     } catch {
+      if (version !== fetchVersion) return;
       set({ error: 'Error al cargar el fixture', isLoading: false });
     }
   },
@@ -49,7 +57,15 @@ export const useFixtureStore = create<FixtureState>((set) => ({
   },
 
   updateImage: async (teamId, fixtureImage) => {
-    const response = await api.patch<{ fixtureImage: string | null }>(`/teams/${teamId}/fixtures/image`, { fixtureImage });
+    const response = await api.patch<{ fixtureImage: string | null }>(
+      `/teams/${teamId}/fixtures/image`,
+      { fixtureImage },
+    );
     set({ fixtureImage: response.data.fixtureImage });
   },
 }));
+
+window.addEventListener('futbolapp:logout', () => {
+  fetchVersion++;
+  useFixtureStore.setState(useFixtureStore.getInitialState(), true);
+});

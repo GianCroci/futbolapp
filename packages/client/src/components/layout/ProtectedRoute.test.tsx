@@ -17,6 +17,8 @@ vi.mock('@auth0/auth0-react', () => ({
 // useAuth() syncs the Auth0 profile to the server in the background; stub the
 // API client so the authenticated case never issues a real network request.
 vi.mock('../../services/api', () => ({
+  setTokenProvider: vi.fn(),
+  errorMessage: () => 'Error de conexión',
   default: {
     get: vi.fn().mockResolvedValue({
       data: { id: 'u1', email: 'ana@futbol.app', name: 'Ana', picture: null },
@@ -34,7 +36,7 @@ function mockAuth0State(overrides: Record<string, unknown> = {}) {
     user: null,
     loginWithRedirect: vi.fn(),
     logout: vi.fn(),
-    getIdTokenClaims: vi.fn(),
+    getAccessTokenSilently: vi.fn().mockResolvedValue('fake-access-token'),
     ...overrides,
   });
 }
@@ -95,9 +97,7 @@ describe('ProtectedRoute (SC-LAND-11: auth gating refactor)', () => {
 
     renderProtected();
 
-    expect(
-      screen.getByRole('heading', { name: 'Error de conexión' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Error de conexión' })).toBeInTheDocument();
     expect(
       screen.getByText(
         'No se pudo conectar con el servicio de autenticación. Verificá tu conexión e intentá de nuevo.',
@@ -117,7 +117,7 @@ describe('ProtectedRoute (SC-LAND-11: auth gating refactor)', () => {
     mockAuth0State({
       isAuthenticated: true,
       user: { sub: 'u1', email: mockUser.email, name: mockUser.name },
-      getIdTokenClaims: vi.fn().mockResolvedValue({ __raw: 'fake-id-token' }),
+      getAccessTokenSilently: vi.fn().mockResolvedValue('fake-access-token'),
     });
 
     renderProtected();

@@ -2,6 +2,7 @@ import { useState, useEffect, FormEvent } from 'react';
 import { Trash2, X } from 'lucide-react';
 import { FieldDiagram, ExerciseTemplate } from '../../types';
 import { useTemplateStore } from '../../store/templateStore';
+import { Modal } from '../common/Modal';
 
 interface TemplateModalProps {
   isOpen: boolean;
@@ -11,8 +12,14 @@ interface TemplateModalProps {
   onAddTemplate: (diagram: FieldDiagram) => void;
 }
 
-export function TemplateModal({ isOpen, currentDiagram, onClose, onAddTemplate }: TemplateModalProps) {
-  const { templates, isLoading, fetchTemplates, createTemplate, deleteTemplate } = useTemplateStore();
+export function TemplateModal({
+  isOpen,
+  currentDiagram,
+  onClose,
+  onAddTemplate,
+}: TemplateModalProps) {
+  const { templates, isLoading, fetchTemplates, createTemplate, deleteTemplate } =
+    useTemplateStore();
   const [tab, setTab] = useState<'save' | 'load'>('load');
   const [templateName, setTemplateName] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -56,14 +63,14 @@ export function TemplateModal({ isOpen, currentDiagram, onClose, onAddTemplate }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
+    <Modal isOpen={isOpen} onClose={onClose} title="Plantillas de ejercicio">
       <div
         className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 max-h-[80vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-gray-200">
-          <h2 className="text-lg font-semibold text-gray-900">Plantillas de ejercicio</h2>
+          <h3 className="text-sm font-semibold text-gray-900">Tu biblioteca</h3>
           <button
             type="button"
             onClick={onClose}
@@ -79,9 +86,10 @@ export function TemplateModal({ isOpen, currentDiagram, onClose, onAddTemplate }
             type="button"
             onClick={() => setTab('load')}
             className={`flex-1 px-4 py-2.5 text-sm font-medium text-center transition-colors
-              ${tab === 'load'
-                ? 'text-green-600 border-b-2 border-green-600'
-                : 'text-gray-500 hover:text-gray-700'
+              ${
+                tab === 'load'
+                  ? 'text-green-600 border-b-2 border-green-600'
+                  : 'text-gray-500 hover:text-gray-700'
               }`}
           >
             Cargar
@@ -90,9 +98,10 @@ export function TemplateModal({ isOpen, currentDiagram, onClose, onAddTemplate }
             type="button"
             onClick={() => setTab('save')}
             className={`flex-1 px-4 py-2.5 text-sm font-medium text-center transition-colors
-              ${tab === 'save'
-                ? 'text-green-600 border-b-2 border-green-600'
-                : 'text-gray-500 hover:text-gray-700'
+              ${
+                tab === 'save'
+                  ? 'text-green-600 border-b-2 border-green-600'
+                  : 'text-gray-500 hover:text-gray-700'
               }`}
           >
             Guardar
@@ -104,7 +113,10 @@ export function TemplateModal({ isOpen, currentDiagram, onClose, onAddTemplate }
           {tab === 'save' ? (
             <form onSubmit={handleSave} className="space-y-3">
               <div>
-                <label htmlFor="template-name" className="block text-sm font-medium text-gray-700 mb-1">
+                <label
+                  htmlFor="template-name"
+                  className="block text-sm font-medium text-gray-700 mb-1"
+                >
                   Nombre de la plantilla
                 </label>
                 <input
@@ -117,9 +129,7 @@ export function TemplateModal({ isOpen, currentDiagram, onClose, onAddTemplate }
                   autoFocus
                 />
               </div>
-              {saveError && (
-                <p className="text-sm text-red-600">{saveError}</p>
-              )}
+              {saveError && <p className="text-sm text-red-600">{saveError}</p>}
               <button
                 type="submit"
                 disabled={!templateName.trim() || isLoading}
@@ -136,28 +146,32 @@ export function TemplateModal({ isOpen, currentDiagram, onClose, onAddTemplate }
                 </p>
               ) : (
                 templates.map((template) => (
-                  <button
+                  <div
                     key={template.id}
-                    type="button"
-                    onClick={() => handleLoad(template)}
                     className="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left hover:bg-gray-50 border border-gray-200 transition-colors"
                   >
-                    <span className="text-sm font-medium text-gray-900">{template.name}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDelete(template.id, e)}
-                        className="p-1 text-gray-400 hover:text-red-500 rounded"
-                        title="Eliminar"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLoad(template)}
+                      className="flex-1 text-left text-sm font-medium text-gray-900"
+                    >
+                      {template.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => handleDelete(template.id, e)}
+                      className="p-1 text-gray-400 hover:text-red-500 rounded"
+                      title="Eliminar"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 ))
               )}
             </div>
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

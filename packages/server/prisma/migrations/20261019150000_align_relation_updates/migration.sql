@@ -1,0 +1,27 @@
+-- Align foreign-key update rules with Prisma without changing any stored rows.
+BEGIN;
+ALTER TABLE "FixtureEntry" DROP CONSTRAINT "FixtureEntry_teamId_fkey";
+ALTER TABLE "FixtureEntry" ADD CONSTRAINT "FixtureEntry_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "Injury" DROP CONSTRAINT "Injury_playerId_fkey";
+ALTER TABLE "Injury" ADD CONSTRAINT "Injury_playerId_fkey" FOREIGN KEY ("playerId") REFERENCES "Player"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "TrainingStage" DROP CONSTRAINT "TrainingStage_sessionId_fkey";
+ALTER TABLE "TrainingStage" ADD CONSTRAINT "TrainingStage_sessionId_fkey" FOREIGN KEY ("sessionId") REFERENCES "TrainingSession"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "Formation" DROP CONSTRAINT "Formation_fixtureEntryId_fkey";
+ALTER TABLE "Formation" ADD CONSTRAINT "Formation_fixtureEntryId_fkey" FOREIGN KEY ("fixtureEntryId") REFERENCES "FixtureEntry"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "TrainingSession" DROP CONSTRAINT "TrainingSession_teamId_fkey";
+ALTER TABLE "TrainingSession" ADD CONSTRAINT "TrainingSession_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "TrainingAttendance" DROP CONSTRAINT "TrainingAttendance_sessionId_fkey";
+ALTER TABLE "TrainingAttendance" ADD CONSTRAINT "TrainingAttendance_sessionId_fkey" FOREIGN KEY ("sessionId") REFERENCES "TrainingSession"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "TrainingAttendance" DROP CONSTRAINT "TrainingAttendance_playerId_fkey";
+ALTER TABLE "TrainingAttendance" ADD CONSTRAINT "TrainingAttendance_playerId_fkey" FOREIGN KEY ("playerId") REFERENCES "Player"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "TeamMember" DROP CONSTRAINT "TeamMember_teamId_fkey";
+ALTER TABLE "TeamMember" ADD CONSTRAINT "TeamMember_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "TeamMember" DROP CONSTRAINT "TeamMember_userId_fkey";
+ALTER TABLE "TeamMember" ADD CONSTRAINT "TeamMember_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "TeamInvitation" DROP CONSTRAINT "TeamInvitation_teamId_fkey";
+ALTER TABLE "TeamInvitation" ADD CONSTRAINT "TeamInvitation_teamId_fkey" FOREIGN KEY ("teamId") REFERENCES "Team"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "CallupResponse" DROP CONSTRAINT "CallupResponse_formationId_fkey";
+ALTER TABLE "CallupResponse" ADD CONSTRAINT "CallupResponse_formationId_fkey" FOREIGN KEY ("formationId") REFERENCES "Formation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "CallupResponse" DROP CONSTRAINT "CallupResponse_playerId_fkey";
+ALTER TABLE "CallupResponse" ADD CONSTRAINT "CallupResponse_playerId_fkey" FOREIGN KEY ("playerId") REFERENCES "Player"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+COMMIT;

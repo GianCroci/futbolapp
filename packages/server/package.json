@@ -3,15 +3,19 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "ts-node prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "db:migrate": "prisma migrate deploy",
+    "plan:set": "tsx scripts/set-account-plan.ts",
+    "test": "vitest run --config vitest.config.ts"
   },
   "dependencies": {
+    "@futbolapp/contracts": "*",
     "@prisma/client": "^6.0.0",
     "axios": "^1.7.0",
     "cors": "^2.8.5",
@@ -28,7 +32,9 @@
     "@types/node": "^22.0.0",
     "prisma": "^6.0.0",
     "ts-node": "^10.9.0",
-    "ts-node-dev": "^2.0.0",
+    "tsx": "^4.20.0",
+    "vitest": "^4.1.11",
+    "@electric-sql/pglite": "^0.3.0",
     "typescript": "^5.5.0"
   }
 }

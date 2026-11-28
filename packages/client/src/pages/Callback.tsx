@@ -9,7 +9,11 @@ export function CallbackPage() {
 
   useEffect(() => {
     if (!isLoading && !error) {
-      navigate('/dashboard', { replace: true });
+      const returnTo = sessionStorage.getItem('futbolapp:returnTo');
+      sessionStorage.removeItem('futbolapp:returnTo');
+      navigate(returnTo?.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/dashboard', {
+        replace: true,
+      });
     }
   }, [isLoading, error, navigate]);
 

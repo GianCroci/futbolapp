@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import LandingPage from './LandingPage';
@@ -19,6 +20,8 @@ vi.mock('@auth0/auth0-react', () => ({
 // useAuth() syncs the Auth0 profile to the server in the background; stub the
 // API client so the authenticated case never issues a real network request.
 vi.mock('../services/api', () => ({
+  setTokenProvider: vi.fn(),
+  errorMessage: () => "Error de conexión",
   default: {
     get: vi.fn().mockResolvedValue({
       data: { id: 'u1', email: 'ana@futbol.app', name: 'Ana', picture: null },
@@ -36,7 +39,7 @@ function mockAuth0State(overrides: Record<string, unknown> = {}) {
     user: null,
     loginWithRedirect: vi.fn(),
     logout: vi.fn(),
-    getIdTokenClaims: vi.fn(),
+    getAccessTokenSilently: vi.fn().mockResolvedValue('fake-access-token'),
     ...overrides,
   });
 }
@@ -67,38 +70,37 @@ describe('LandingPage (SC-LAND-1, 5, 6, 7, 8, 9, 10, 13)', () => {
     localStorage.clear();
   });
 
-  it('renders instantly with brand, hero title and Google CTA (SC-LAND-1, 5)', () => {
+  it('renders instantly with brand, hero title and sign-in CTA (SC-LAND-1, 5)', () => {
     renderLanding();
 
     expect(screen.getAllByText('FutbolApp').length).toBeGreaterThan(0);
     expect(
       screen.getByRole('heading', {
-        name: 'Administrá tus equipos de fútbol: entrenamientos, formaciones y datos con IA',
+        name: 'Tu idea de juego. Tu equipo en orden.',
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getAllByRole('button', { name: /iniciar sesión con google/i }),
+      screen.getAllByRole('button', { name: /^iniciar sesión$/i }),
     ).not.toHaveLength(0);
     // No Auth0 loading gate on the landing (SC-LAND-1: instant paint).
     expect(screen.queryByText(/cargando/i)).not.toBeInTheDocument();
   });
 
-  it('renders the three modules in order, each with cards, preview and CTA (SC-LAND-6)', () => {
+  it('presents team, training and analysis capabilities in workflow order', () => {
     renderLanding();
 
     const entrenamientos = screen.getByRole('heading', { name: 'Entrenamientos' });
-    const equipo = screen.getByRole('heading', { name: 'Equipo y Formaciones' });
-    const datos = screen.getByRole('heading', { name: 'Datos e IA' });
+    const equipo = screen.getByRole('heading', { name: 'El plantel y tu próximo once.' });
+    const datos = screen.getByRole('heading', { name: 'Más contexto para decidir.' });
 
-    expect(entrenamientos.compareDocumentPosition(equipo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(equipo.compareDocumentPosition(datos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(equipo.compareDocumentPosition(entrenamientos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(entrenamientos.compareDocumentPosition(datos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    for (const title of ['Entrenamientos', 'Equipo y Formaciones', 'Datos e IA']) {
+    for (const title of ['Entrenamientos', 'El plantel y tu próximo once.', 'Más contexto para decidir.']) {
       const section = screen.getByRole('heading', { name: title }).closest('section');
       expect(section).not.toBeNull();
-      expect(
-        within(section!).getAllByRole('button', { name: /iniciar sesión con google/i }),
-      ).not.toHaveLength(0);
+      expect(within(section!).getAllByRole('heading', { level: 3 }).length).toBeGreaterThanOrEqual(3);
+      expect(within(section!).getByText('Vista ilustrativa · Datos ficticios')).toBeInTheDocument();
     }
   });
 
@@ -106,24 +108,55 @@ describe('LandingPage (SC-LAND-1, 5, 6, 7, 8, 9, 10, 13)', () => {
     renderLanding();
 
     const equipo = screen
-      .getByRole('heading', { name: 'Equipo y Formaciones' })
+      .getByRole('heading', { name: 'El plantel y tu próximo once.' })
       .closest('section')!;
 
     expect(within(equipo).getByRole('heading', { name: 'Formaciones' })).toBeInTheDocument();
     expect(
-      within(equipo).getByText(/Armá tu once con arrastrar y soltar\.$/),
+      within(equipo).getByText(/Arrastrá jugadores a la cancha/),
     ).toBeInTheDocument();
     expect(within(equipo).getByRole('heading', { name: 'Jugadores' })).toBeInTheDocument();
     expect(within(equipo).getByRole('heading', { name: 'Fixture' })).toBeInTheDocument();
     expect(within(equipo).getByRole('heading', { name: 'Lesiones' })).toBeInTheDocument();
   });
 
+  it('explains the empty-account journey and independent training workspace', () => {
+    renderLanding();
+    const section = screen.getByRole('heading', { name: '¿Qué te espera al entrar?' }).closest('section')!;
+    const steps = within(section).getAllByRole('listitem');
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toHaveTextContent('Iniciá sesión o registrate');
+    expect(steps[1]).toHaveTextContent('Creá tu primer equipo');
+    expect(steps[2]).toHaveTextContent('Sumá jugadores y armá el once');
+    expect(within(section).getByText(/podés usarlo sin crear un equipo/)).toBeInTheDocument();
+    expect(screen.getByText(/Tu cuenta empieza con tus propios equipos y datos/)).toBeInTheDocument();
+    expect(screen.getByText(/Requiere que el servicio de IA esté configurado/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Tu formación en PDF' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Cómo empezar' })).toHaveAttribute('href', '#primeros-pasos');
+  });
+
+  it('connects both hero and final CTAs to the existing authentication flow', async () => {
+    const loginWithRedirect = vi.fn().mockResolvedValue(undefined);
+    mockAuth0State({ loginWithRedirect });
+    const user = userEvent.setup();
+    renderLanding();
+    const buttons = screen.getAllByRole('button', { name: /^iniciar sesión$/i });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      button.focus();
+      expect(button).toHaveFocus();
+      await user.keyboard('{Enter}');
+    }
+    expect(loginWithRedirect).toHaveBeenCalledTimes(2);
+  });
+
   it('renders the animated previews with their content (SC-LAND-7)', () => {
     renderLanding();
 
     expect(screen.getByTestId('preview-training')).toBeInTheDocument();
-    const formation = screen.getByTestId('preview-formation');
-    expect(formation.querySelectorAll('[data-player]')).toHaveLength(11);
+    for (const formation of screen.getAllByTestId('preview-formation')) {
+      expect(formation.querySelectorAll('[data-player]')).toHaveLength(11);
+    }
     const insights = screen.getByTestId('preview-insights');
     expect(insights.querySelectorAll('[data-bar]')).toHaveLength(8);
   });
@@ -147,7 +180,7 @@ describe('LandingPage (SC-LAND-1, 5, 6, 7, 8, 9, 10, 13)', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Administrá tus equipos de fútbol: entrenamientos, formaciones y datos con IA',
+        name: 'Tu idea de juego. Tu equipo en orden.',
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Entrenamientos' })).toBeInTheDocument();
@@ -184,7 +217,7 @@ describe('LandingPage (SC-LAND-1, 5, 6, 7, 8, 9, 10, 13)', () => {
     expect(screen.getByText('dashboard stub')).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', {
-        name: 'Administrá tus equipos de fútbol: entrenamientos, formaciones y datos con IA',
+        name: 'Tu idea de juego. Tu equipo en orden.',
       }),
     ).not.toBeInTheDocument();
   });

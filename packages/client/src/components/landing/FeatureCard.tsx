@@ -6,18 +6,14 @@ export interface FeatureCardProps {
   desc: string;
 }
 
-/**
- * Small feature card: lucide icon badge + short es-AR title + 1–2 line
- * description (SC-LAND-9). Copy always comes from landingCopy.ts.
- */
 export function FeatureCard({ icon: Icon, title, desc }: FeatureCardProps) {
   return (
-    <div className="bg-white rounded-xl p-5 shadow-sm border border-green-100">
-      <div className="w-10 h-10 rounded-lg bg-green-50 text-green-700 flex items-center justify-center mb-3">
-        <Icon className="w-5 h-5" aria-hidden="true" />
+    <div className="flex gap-4 py-4">
+      <Icon className="mt-1 h-5 w-5 shrink-0 text-moss-600" aria-hidden="true" />
+      <div>
+        <h3 className="text-base font-semibold text-moss-900">{title}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-moss-700">{desc}</p>
       </div>
-      <h3 className="font-semibold text-gray-800">{title}</h3>
-      <p className="text-sm text-gray-500 mt-1">{desc}</p>
     </div>
   );
 }

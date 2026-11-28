@@ -1,0 +1,9 @@
+import { Link } from 'react-router-dom';
+import { TrainingSession } from '../../types';
+import { AppLayout } from '../layout/AppLayout';
+import { FieldEditor } from './FieldEditor';
+import { normalizeDiagrams } from '../../utils/diagramUtils';
+import { calendarDate } from '../../utils/dates';
+export function ReadOnlySession({ session }: { session: TrainingSession }) {
+  return <AppLayout><Link className="text-link mb-5" to="/entrenamientos">Volver a entrenamientos</Link><div className="page-heading"><div><p className="eyebrow">PLAN DE ENTRENAMIENTO · SOLO LECTURA</p><h1>{session.name}</h1><p>{calendarDate(session.date)} · {session.location || 'Lugar a confirmar'}</p></div><button className="button-secondary" onClick={() => window.print()}>Imprimir / PDF</button></div><div className="panel p-5 mb-5"><h2 className="font-bold text-sm mb-2">Objetivo</h2><p className="text-sm text-slate-500">{session.objective || 'Sin objetivo registrado'}</p>{session.generalNotes && <p className="text-xs text-slate-500 mt-4 whitespace-pre-wrap">{session.generalNotes}</p>}</div><div className="training-detail-grid"><div className="space-y-4">{normalizeDiagrams(session.diagram).map(d => <section className="panel p-5" key={d.id}><h2 className="font-bold mb-4">{d.name}</h2><FieldEditor diagram={d} onChange={() => {}} disabled /></section>)}</div><section className="space-y-4">{session.stages?.map(stage => <article key={stage.id} className="panel p-5"><p className="eyebrow">{stage.duration || 15} MINUTOS</p><h2 className="font-bold mt-2">{stage.name}</h2><p className="text-xs text-slate-500 my-3">{stage.objective}</p><p className="text-xs whitespace-pre-wrap">{stage.notes}</p>{stage.exercises?.map(e => <p key={e.id} className="text-xs mt-3">{e.name} · {e.duration}′</p>)}</article>)}</section></div></AppLayout>;
+}

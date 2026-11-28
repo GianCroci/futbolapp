@@ -53,7 +53,7 @@ function readHistory(teamId: string): InsightsMessage[] {
 
 function writeHistory(teamId: string, messages: InsightsMessage[]): void {
   try {
-    localStorage.setItem(historyKey(teamId), JSON.stringify(messages));
+    localStorage.setItem(historyKey(teamId), JSON.stringify(messages.slice(-100)));
   } catch {
     // Storage full or unavailable — history is best-effort (R6), never fatal.
   }
@@ -78,7 +78,9 @@ function mapInsightsError(error: unknown): { message: string; configError: boole
     }
     if (status === 429) {
       return {
-        message: serverMessage ?? 'El proveedor de IA está temporalmente saturado. Intentá de nuevo en unos minutos.',
+        message:
+          serverMessage ??
+          'El proveedor de IA está temporalmente saturado. Intentá de nuevo en unos minutos.',
         configError: false,
       };
     }
@@ -107,10 +109,10 @@ export const useInsightsStore = create<InsightsState>((set, get) => {
         .slice(0, -1)
         .filter(
           (m): m is InsightsMessage & { role: 'user' | 'assistant' } =>
-            m.role === 'user' || m.role === 'assistant'
+            m.role === 'user' || m.role === 'assistant',
         )
         .slice(-10)
-        .map((m) => ({ role: m.role, content: m.content }));
+        .map((m) => ({ role: m.role, content: m.content.slice(0, 12000) }));
 
       const body: InsightsQueryRequest = {
         question,
@@ -216,3 +218,7 @@ export const useInsightsStore = create<InsightsState>((set, get) => {
     },
   };
 });
+
+window.addEventListener('futbolapp:logout', () =>
+  useInsightsStore.setState(useInsightsStore.getInitialState(), true),
+);

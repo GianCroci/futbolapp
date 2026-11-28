@@ -1,5 +1,7 @@
 # Spec: Entrenamientos — Phase 2 (Field Editor + Templates)
 
+> Actualización 19/10/2026: esta especificación describe la fase inicial. El contrato vigente está en `docs/API.md`: una sesión guarda `{ diagrams: [{ id, name, items }] }`, permite varios diagramas y rechaza escrituras del antiguo `{ items }`. Las plantillas mantienen `{ items }`. Las etapas incorporan duración, objetivo y copias de ejercicios; las sesiones vinculadas heredan permisos del equipo. Los guardados incluyen control de versión y recuperación explícita del borrador local.
+
 ## Domain: training-sessions (Modified)
 
 ### ADDED Requirements
