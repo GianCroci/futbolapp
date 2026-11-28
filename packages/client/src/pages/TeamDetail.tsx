@@ -1,3 +1,4 @@
+import { StatisticsPanel } from '../components/stats/StatisticsPanel';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -32,15 +33,39 @@ import { InjuryTab } from '../components/injuries/InjuryTab';
 import { InsightsTab } from '../components/insights/InsightsTab';
 import { Player, Formation } from '../types';
 import { getPresetPositions } from '../utils/formationPresets';
+import { RosterTools } from '../components/players/RosterTools';
+import { PlayerProfile } from '../components/players/PlayerProfile';
+import { TeamSettings } from '../components/teams/TeamSettings';
+import { TeamStaff } from '../components/teams/TeamStaff';
+import { FormationPagination } from '../components/formations/FormationPagination';
 
 type Tab = 'players' | 'formations' | 'stats' | 'fixtures' | 'injuries' | 'insights';
 
 export function TeamDetailPage() {
   const { teamId } = useParams<{ teamId: string }>();
   const navigate = useNavigate();
-  const { currentTeam, isLoading: teamLoading, error, fetchTeam, updateTeam, deleteTeam } = useTeamStore();
-  const { players, isLoading: playersLoading, fetchPlayers, createPlayer, updatePlayer, deletePlayer } = usePlayerStore();
-  const { formations, isLoading: formationsLoading, fetchFormations, deleteFormation } = useFormationStore();
+  const {
+    currentTeam,
+    isLoading: teamLoading,
+    error,
+    fetchTeam,
+    updateTeam,
+    deleteTeam,
+  } = useTeamStore();
+  const {
+    players,
+    isLoading: playersLoading,
+    fetchPlayers,
+    createPlayer,
+    updatePlayer,
+    deletePlayer,
+  } = usePlayerStore();
+  const {
+    formations,
+    isLoading: formationsLoading,
+    fetchFormations,
+    deleteFormation,
+  } = useFormationStore();
   const { stats, isLoading: statsLoading, fetchStats } = useStatsStore();
   const { fetchFixtures } = useFixtureStore();
 
@@ -55,6 +80,7 @@ export function TeamDetailPage() {
   // Player form
   const [isPlayerFormOpen, setIsPlayerFormOpen] = useState(false);
   const [editingPlayer, setEditingPlayer] = useState<Player | null>(null);
+  const [profilePlayer, setProfilePlayer] = useState<Player | null>(null);
   const [deletingPlayer, setDeletingPlayer] = useState<Player | null>(null);
   const [isDeletingPlayer, setIsDeletingPlayer] = useState(false);
 
@@ -73,7 +99,13 @@ export function TeamDetailPage() {
   const POSITION_MAP: Record<string, string[]> = {
     ARQUERO: ['ARQUERO'],
     DEFENSOR: ['DEFENSOR_CENTRAL', 'LATERAL_DERECHO', 'LATERAL_IZQUIERDO'],
-    MEDIOCAMPO: ['MEDIOCENTRO_DEFENSIVO', 'MEDIOCENTRO_OFENSIVO', 'ENGANCHE', 'EXTREMO_DERECHO', 'EXTREMO_IZQUIERDO'],
+    MEDIOCAMPO: [
+      'MEDIOCENTRO_DEFENSIVO',
+      'MEDIOCENTRO_OFENSIVO',
+      'ENGANCHE',
+      'EXTREMO_DERECHO',
+      'EXTREMO_IZQUIERDO',
+    ],
     DELANTERO: ['DELANTERO_CENTRO', 'DELANTERO_PUNTA'],
   };
 
@@ -89,9 +121,7 @@ export function TeamDetailPage() {
     if (teamId && activeTab === 'formations') fetchFormations(teamId);
   }, [teamId, activeTab, fetchFormations]);
 
-  useEffect(() => {
-    if (teamId && activeTab === 'stats') fetchStats(teamId, statsFrom || undefined, statsTo || undefined);
-  }, [teamId, activeTab, statsFrom, statsTo, fetchStats]);
+  useEffect(() => {}, [teamId, activeTab, statsFrom, statsTo, fetchStats]);
 
   useEffect(() => {
     if (teamId && activeTab === 'fixtures') fetchFixtures(teamId);
@@ -117,12 +147,20 @@ export function TeamDetailPage() {
   };
 
   // Player handlers
-  const handleCreatePlayer = async (data: { name: string; position: string; dorsal?: number | null }) => {
+  const handleCreatePlayer = async (data: {
+    name: string;
+    position: string;
+    dorsal?: number | null;
+  }) => {
     if (!teamId) return;
     await createPlayer(teamId, data);
   };
 
-  const handleEditPlayer = async (data: { name: string; position: string; dorsal?: number | null }) => {
+  const handleEditPlayer = async (data: {
+    name: string;
+    position: string;
+    dorsal?: number | null;
+  }) => {
     if (!teamId || !editingPlayer) return;
     await updatePlayer(teamId, editingPlayer.id, data);
   };
@@ -153,8 +191,13 @@ export function TeamDetailPage() {
   const getFormationLabel = (ft: string | null): string => {
     if (!ft) return 'Personalizado';
     const labels: Record<string, string> = {
-      F_4_4_2: '4-4-2', F_4_3_3: '4-3-3', F_3_5_2: '3-5-2',
-      F_4_2_3_1: '4-2-3-1', F_5_3_2: '5-3-2', F_4_1_4_1: '4-1-4-1', F_3_4_3: '3-4-3',
+      F_4_4_2: '4-4-2',
+      F_4_3_3: '4-3-3',
+      F_3_5_2: '3-5-2',
+      F_4_2_3_1: '4-2-3-1',
+      F_5_3_2: '5-3-2',
+      F_4_1_4_1: '4-1-4-1',
+      F_3_4_3: '3-4-3',
     };
     return labels[ft] || ft;
   };
@@ -189,6 +232,7 @@ export function TeamDetailPage() {
 
   return (
     <AppLayout>
+      {currentTeam.accessRole === 'VIEWER' && <div className="notice-success mb-5">Tenés acceso de lectura a este equipo. Podés consultar su información.</div>}
       <div className="mb-6">
         <button
           onClick={() => navigate('/dashboard')}
@@ -203,6 +247,7 @@ export function TeamDetailPage() {
           <div className="flex gap-2">
             <button
               onClick={() => setIsEditing(true)}
+              disabled={currentTeam.accessRole === 'VIEWER'}
               className="flex items-center gap-1.5 px-3 py-2 text-sm text-green-700 bg-green-50 rounded-lg hover:bg-green-100 transition-colors"
             >
               <Pencil className="w-4 h-4" />
@@ -210,6 +255,7 @@ export function TeamDetailPage() {
             </button>
             <button
               onClick={() => setShowDeleteDialog(true)}
+              disabled={currentTeam.accessRole !== undefined && currentTeam.accessRole !== 'OWNER'}
               className="flex items-center gap-1.5 px-3 py-2 text-sm text-red-600 bg-red-50 rounded-lg hover:bg-red-100 transition-colors"
             >
               <Trash2 className="w-4 h-4" />
@@ -231,6 +277,14 @@ export function TeamDetailPage() {
       </div>
 
       {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-3 mb-6">
+        <TeamSettings team={currentTeam} refresh={() => teamId && fetchTeam(teamId)} />
+        <TeamStaff team={currentTeam} />
+        <span className="text-xs text-slate-500">
+          Temporada {currentTeam.season || 'actual'} ·{' '}
+          {currentTeam.competition || 'Sin competencia'} · {currentTeam.starters || 11} titulares
+        </span>
+      </div>
       <div className="mb-6 border-b border-gray-200">
         <div className="flex gap-1 sm:gap-2 overflow-x-auto whitespace-nowrap pb-1 [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-200">
           <button
@@ -305,11 +359,9 @@ export function TeamDetailPage() {
       {/* Players Tab */}
       {activeTab === 'players' && (
         <div>
+          {currentTeam.accessRole !== 'VIEWER' && <RosterTools teamId={teamId!} players={players} refresh={() => fetchPlayers(teamId!)} />}
           <div className="flex items-center justify-between mb-4">
-            <PlayerFilter
-              active={positionFilter}
-              onChange={setPositionFilter}
-            />
+            <PlayerFilter active={positionFilter} onChange={setPositionFilter} />
             <button
               onClick={() => {
                 setEditingPlayer(null);
@@ -329,6 +381,7 @@ export function TeamDetailPage() {
           ) : (
             <div className="bg-white rounded-xl shadow-sm border border-gray-200">
               <PlayerTable
+                onProfile={setProfilePlayer}
                 players={players}
                 onEdit={(player) => {
                   setEditingPlayer(player);
@@ -365,7 +418,9 @@ export function TeamDetailPage() {
                 <Goal className="w-16 h-16 text-green-200" />
               </div>
               <h3 className="text-xl font-semibold text-gray-700 mb-2">Sin formaciones</h3>
-              <p className="text-gray-500 mb-4">Todavía no creaste ninguna formación para este equipo.</p>
+              <p className="text-gray-500 mb-4">
+                Todavía no creaste ninguna formación para este equipo.
+              </p>
               <button
                 onClick={() => navigate(`/teams/${teamId}/formations/new`)}
                 className="bg-green-600 text-white px-6 py-2.5 rounded-lg hover:bg-green-700 transition-colors font-medium"
@@ -386,12 +441,17 @@ export function TeamDetailPage() {
                       <h3 className="font-semibold text-gray-800">{formation.name}</h3>
                       <span className="text-xs text-gray-400">
                         {new Date(formation.date).toLocaleDateString('es-AR', {
-                          year: 'numeric', month: 'long', day: 'numeric',
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric',
                         })}
                       </span>
                     </div>
                     <button
-                      onClick={(e) => { e.stopPropagation(); setDeletingFormation(formation); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeletingFormation(formation);
+                      }}
                       className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                       title="Eliminar"
                     >
@@ -403,7 +463,9 @@ export function TeamDetailPage() {
                       {getFormationLabel(formation.formationType)}
                     </span>
                     <span className="text-gray-400 text-xs">
-                      {(formation as Formation & { _count?: { players: number } })._count?.players || 0} jugadores
+                      {(formation as Formation & { _count?: { players: number } })._count
+                        ?.players || 0}{' '}
+                      jugadores
                     </span>
                   </div>
                 </div>
@@ -423,75 +485,18 @@ export function TeamDetailPage() {
         </div>
       )}
 
+      {activeTab === 'formations' && <FormationPagination teamId={teamId!} />}
       {/* Stats Tab */}
-      {activeTab === 'stats' && (
-        <div>
-          <div className="flex items-center gap-4 mb-4">
-            <div>
-              <label htmlFor="statsFrom" className="block text-xs font-medium text-gray-500 mb-1">Desde</label>
-              <input
-                id="statsFrom"
-                type="date"
-                value={statsFrom}
-                onChange={(e) => setStatsFrom(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="statsTo" className="block text-xs font-medium text-gray-500 mb-1">Hasta</label>
-              <input
-                id="statsTo"
-                type="date"
-                value={statsTo}
-                onChange={(e) => setStatsTo(e.target.value)}
-                className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-              />
-            </div>
-            {(statsFrom || statsTo) && (
-              <button
-                onClick={() => { setStatsFrom(''); setStatsTo(''); }}
-                className="mt-5 text-sm text-gray-500 hover:text-gray-700 underline"
-              >
-                Limpiar filtros
-              </button>
-            )}
-          </div>
-
-          {statsLoading ? (
-            <div className="flex justify-center py-12">
-              <LoadingSpinner size="lg" />
-            </div>
-          ) : (
-            <div>
-              {/* Charts row: 33% each */}
-              <StatsCharts stats={stats} />
-
-              {/* Detailed Table */}
-              <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div className="px-5 py-3 border-b border-gray-100">
-                  <h3 className="text-sm font-semibold text-gray-700">Detalle por jugador</h3>
-                </div>
-                <StatsTable stats={stats} />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {activeTab === 'stats' && <StatisticsPanel teamId={teamId!} />}
 
       {/* Fixtures Tab */}
-      {activeTab === 'fixtures' && teamId && (
-        <FixtureTab teamId={teamId} />
-      )}
+      {activeTab === 'fixtures' && teamId && <FixtureTab teamId={teamId} />}
 
       {/* Injuries Tab */}
-      {activeTab === 'injuries' && (
-        <InjuryTab teamId={currentTeam?.id ?? ''} />
-      )}
+      {activeTab === 'injuries' && <InjuryTab teamId={currentTeam?.id ?? ''} />}
 
       {/* Insights Tab */}
-      {activeTab === 'insights' && teamId && (
-        <InsightsTab teamId={teamId} />
-      )}
+      {activeTab === 'insights' && teamId && <InsightsTab teamId={teamId} />}
 
       {/* Edit Team Form */}
       <TeamForm
@@ -522,7 +527,11 @@ export function TeamDetailPage() {
         onSubmit={editingPlayer ? handleEditPlayer : handleCreatePlayer}
         initialData={
           editingPlayer
-            ? { name: editingPlayer.name, position: editingPlayer.position, dorsal: editingPlayer.dorsal }
+            ? {
+                name: editingPlayer.name,
+                position: editingPlayer.position,
+                dorsal: editingPlayer.dorsal,
+              }
             : undefined
         }
         title={editingPlayer ? 'Editar jugador' : 'Agregar jugador'}
@@ -533,10 +542,15 @@ export function TeamDetailPage() {
         isOpen={!!deletingPlayer}
         onClose={() => setDeletingPlayer(null)}
         onConfirm={handleDeletePlayer}
-        title="Eliminar jugador"
-        message={`¿Estás seguro de que querés eliminar a "${deletingPlayer?.name}"?`}
+        title="Archivar jugador"
+        message={`¿Archivar a "${deletingPlayer?.name}"? Su historial se conserva; deja de aparecer en el plantel activo.`}
         isLoading={isDeletingPlayer}
-        confirmLabel="Eliminar jugador"
+        confirmLabel="Archivar jugador"
+      />
+      <PlayerProfile
+        player={profilePlayer}
+        onClose={() => setProfilePlayer(null)}
+        refresh={() => fetchPlayers(teamId!)}
       />
     </AppLayout>
   );

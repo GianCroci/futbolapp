@@ -1,6 +1,8 @@
-import { PrismaClient } from '@prisma/client';
+import { participationMinutes } from '../utils/participation';
+import { Prisma } from '@prisma/client';
+import { date, badRequest, text } from '../utils/validation';
 
-const prisma = new PrismaClient();
+import { prisma } from '../config/prisma';
 
 export interface PlayerStat {
   playerId: string;
@@ -19,20 +21,38 @@ export interface PlayerStat {
 export async function getTeamStats(
   teamId: string,
   from?: string | null,
-  to?: string | null
+  to?: string | null,
+  filters: {
+    season?: string;
+    opponent?: string;
+    formationType?: string;
+    participation?: string;
+  } = {},
 ): Promise<PlayerStat[]> {
   // Build date filter for formations
   const dateFilter: Record<string, unknown> = {};
   if (from || to) {
     const matchDateFilter: Record<string, Date> = {};
-    if (from) matchDateFilter.gte = new Date(from);
-    if (to) matchDateFilter.lte = new Date(to);
+    if (from) matchDateFilter.gte = date(from);
+    if (to) matchDateFilter.lte = new Date(date(to).getTime() + 86400000 - 1);
+    if (from && to && from > to) badRequest('La fecha desde debe ser anterior a la fecha hasta');
     dateFilter.matchDate = matchDateFilter;
   }
 
   // Get all formations for this team (optionally filtered by matchDate)
   const formations = await prisma.formation.findMany({
-    where: { teamId, ...dateFilter },
+    where: {
+      teamId,
+      status: 'PLAYED',
+      ...dateFilter,
+      ...(filters.season && { season: text(filters.season, 'Temporada', 40) }),
+      ...(filters.opponent && {
+        opponent: { contains: text(filters.opponent, 'Rival'), mode: 'insensitive' },
+      }),
+      ...(filters.formationType && {
+        formationType: filters.formationType as Prisma.EnumFormationTypeNullableFilter['equals'],
+      }),
+    },
     include: {
       players: {
         include: {
@@ -66,16 +86,25 @@ export async function getTeamStats(
   >();
 
   for (const formation of formations) {
-    // Build substitution lookups for this formation
-    const subbedOut = new Map<string, number>(); // playerOutId → minute
-    const subbedIn = new Map<string, number>(); // playerInId → minute
-    for (const sub of formation.substitutions) {
-      subbedOut.set(sub.playerOutId, sub.minute);
-      subbedIn.set(sub.playerInId, sub.minute);
-    }
+    const participation = participationMinutes(
+      formation.players,
+      formation.substitutions,
+      formation.events,
+      formation.duration,
+    );
+    const eligible = new Set(
+      formation.players
+        .filter(
+          (fp) =>
+            !filters.participation ||
+            (filters.participation === 'STARTER' ? !fp.isSubstitute : fp.isSubstitute),
+        )
+        .map((fp) => fp.playerId),
+    );
 
     // Process formation players for minutes and match participation
     for (const fp of formation.players) {
+      if (!eligible.has(fp.playerId)) continue;
       const existing = statsMap.get(fp.playerId) || {
         playerName: fp.player.name,
         position: fp.player.position,
@@ -89,18 +118,7 @@ export async function getTeamStats(
         ratings: [],
       };
 
-      let minutes = 0;
-      if (!fp.isSubstitute) {
-        // Starter: check if subbed out
-        const subOutMinute = subbedOut.get(fp.playerId);
-        minutes = subOutMinute ?? 90;
-      } else {
-        // Substitute: check if subbed in
-        const subInMinute = subbedIn.get(fp.playerId);
-        if (subInMinute !== undefined) {
-          minutes = 90 - subInMinute;
-        }
-      }
+      const minutes = participation.get(fp.playerId) ?? 0;
 
       if (minutes > 0) {
         existing.appearances++;
@@ -117,6 +135,7 @@ export async function getTeamStats(
 
     // Process events for goals, assists, cards
     for (const event of formation.events) {
+      if (!eligible.has(event.playerId)) continue;
       const existing = statsMap.get(event.playerId);
       if (!existing) continue;
 
@@ -149,8 +168,9 @@ export async function getTeamStats(
     redCards: stats.redCards,
     appearances: stats.appearances,
     totalMinutes: stats.totalMinutes,
-    avgRating: stats.ratings.length > 0
-      ? Math.round((stats.ratings.reduce((a, b) => a + b, 0) / stats.ratings.length) * 10) / 10
-      : null,
+    avgRating:
+      stats.ratings.length > 0
+        ? Math.round((stats.ratings.reduce((a, b) => a + b, 0) / stats.ratings.length) * 10) / 10
+        : null,
   }));
 }

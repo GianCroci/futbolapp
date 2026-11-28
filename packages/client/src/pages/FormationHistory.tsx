@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { useFormationStore } from '../store/formationStore';
 import { Formation } from '../types';
 import { getPresetPositions } from '../utils/formationPresets';
+import { FormationPagination } from '../components/formations/FormationPagination';
 
 export function FormationHistoryPage() {
   const { teamId } = useParams<{ teamId: string }>();
@@ -139,6 +140,7 @@ export function FormationHistoryPage() {
         isLoading={isDeleting}
         confirmLabel="Eliminar formación"
       />
+      <FormationPagination teamId={teamId!} />
     </AppLayout>
   );
 }

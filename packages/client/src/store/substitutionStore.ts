@@ -1,3 +1,4 @@
+let fetchVersion = 0;
 import { create } from 'zustand';
 import api from '../services/api';
 import { Substitution } from '../types';
@@ -10,9 +11,13 @@ interface SubstitutionState {
   createSubstitution: (
     teamId: string,
     formationId: string,
-    data: { playerOutId: string; playerInId: string; minute: number }
+    data: { playerOutId: string; playerInId: string; minute: number },
   ) => Promise<Substitution>;
-  deleteSubstitution: (teamId: string, formationId: string, substitutionId: string) => Promise<void>;
+  deleteSubstitution: (
+    teamId: string,
+    formationId: string,
+    substitutionId: string,
+  ) => Promise<void>;
   clearSubstitutions: () => void;
 }
 
@@ -24,11 +29,14 @@ export const useSubstitutionStore = create<SubstitutionState>((set) => ({
   clearSubstitutions: () => set({ substitutions: [], error: null }),
 
   fetchSubstitutions: async (teamId: string, formationId: string) => {
-    set({ isLoading: true, error: null });
+    const version = ++fetchVersion;
+    set({ isLoading: true, error: null, substitutions: [] });
     try {
       const response = await api.get(`/teams/${teamId}/formations/${formationId}/substitutions`);
+      if (version !== fetchVersion) return;
       set({ substitutions: response.data, isLoading: false });
     } catch (error: unknown) {
+      if (version !== fetchVersion) return;
       const message = error instanceof Error ? error.message : 'Error al cargar sustituciones';
       set({ error: message, isLoading: false });
     }
@@ -37,7 +45,7 @@ export const useSubstitutionStore = create<SubstitutionState>((set) => ({
   createSubstitution: async (teamId, formationId, data) => {
     const response = await api.post(
       `/teams/${teamId}/formations/${formationId}/substitutions`,
-      data
+      data,
     );
     set((state) => ({ substitutions: [...state.substitutions, response.data] }));
     return response.data;
@@ -50,3 +58,8 @@ export const useSubstitutionStore = create<SubstitutionState>((set) => ({
     }));
   },
 }));
+
+window.addEventListener('futbolapp:logout', () => {
+  fetchVersion++;
+  useSubstitutionStore.setState(useSubstitutionStore.getInitialState(), true);
+});

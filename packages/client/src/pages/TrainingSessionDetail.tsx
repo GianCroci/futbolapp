@@ -5,9 +5,14 @@ import { AppLayout } from '../components/layout/AppLayout';
 import { useTrainingStore } from '../store/trainingStore';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import type { TrainingStage, FieldDiagram, NamedDiagram } from '../types';
+import type { TrainingStage, FieldDiagram, NamedDiagram, ExerciseTemplate } from '../types';
 import { FieldEditor } from '../components/training/FieldEditor';
 import { TemplateModal } from '../components/training/TemplateModal';
+import { TrainingContextPanel } from '../components/training/TrainingContextPanel';
+import { useDraft } from '../hooks/useDraft';
+import { useAuthStore } from '../store/authStore';
+import api, { errorMessage } from '../services/api';
+import { ReadOnlySession } from '../components/training/ReadOnlySession';
 import {
   normalizeDiagrams,
   uniqueName,
@@ -23,6 +28,8 @@ export function TrainingSessionDetail() {
   const {
     currentSession,
     isLoading,
+    pendingSaves,
+    error: storeError,
     fetchSession,
     updateSession,
     addStage,
@@ -47,16 +54,42 @@ export function TrainingSessionDetail() {
   const [isSavingDiagram, setIsSavingDiagram] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const initializedRef = useRef(false);
+  const [templates, setTemplates] = useState<ExerciseTemplate[]>([]);
+  const userId = useAuthStore((s) => s.user?.id);
+  const draft = useDraft(
+    `futbolapp:draft:${userId}:training:${id}`,
+    diagrams,
+    initializedRef.current,
+    anyDirty(dirtyMap) || structureDirty,
+    (value) => {
+      if (
+        !Array.isArray(value) ||
+        !value.every((d) => d && typeof d.id === 'string' && Array.isArray(d.items))
+      )
+        return;
+      setDiagrams(value);
+      setActiveDiagramId(value[0]?.id || null);
+      setStructureDirty(true);
+    },
+  );
 
   useEffect(() => {
+    initializedRef.current = false;
+    setDiagrams([]);
+    setDirtyMap({});
+    setStructureDirty(false);
     if (id) fetchSession(id);
+    api
+      .get<ExerciseTemplate[]>('/exercise-templates')
+      .then((r) => setTemplates(r.data))
+      .catch((error) => setSaveError(errorMessage(error)));
   }, [id, fetchSession]);
 
   // Sync local state from the server ONCE on load.
   // Deliberately NOT re-run on every currentSession change: store updates
   // (stage ops, saves) must never clobber unsaved local edits.
   useEffect(() => {
-    if (currentSession && !initializedRef.current) {
+    if (currentSession && currentSession.id === id && !initializedRef.current) {
       setSessionName(currentSession.name);
       setSessionDate(currentSession.date?.split('T')[0] ?? '');
       setGeneralNotes(currentSession.generalNotes ?? '');
@@ -78,13 +111,15 @@ export function TrainingSessionDetail() {
       setActiveDiagramId(initial.length > 0 ? initial[0].id : null);
       initializedRef.current = true;
     }
-  }, [currentSession]);
+  }, [currentSession, id]);
 
   const saveSessionField = useCallback(
     async (data: Record<string, any>) => {
       if (!id) return;
       try {
-        await updateSession(id, data);
+        const ok = await updateSession(id, data);
+        if (!ok)
+          setSaveError('No se pudo guardar el campo. Volvé a editarlo e intentá nuevamente.');
       } catch {
         // Error handling is done by the store
       }
@@ -114,6 +149,7 @@ export function TrainingSessionDetail() {
     if (ok) {
       setDirtyMap(resetDirty());
       setStructureDirty(false);
+      draft.clear();
     } else {
       setSaveError('No se pudo guardar el diagrama. Verificá tu conexión e intentá de nuevo.');
     }
@@ -187,7 +223,12 @@ export function TrainingSessionDetail() {
     if (!deletingDiagramId) return;
     const next = diagrams.filter((d) => d.id !== deletingDiagramId);
     setDiagrams(next);
-    setDirtyMap(pruneDirty(dirtyMap, next.map((d) => d.id)));
+    setDirtyMap(
+      pruneDirty(
+        dirtyMap,
+        next.map((d) => d.id),
+      ),
+    );
     if (activeDiagramId === deletingDiagramId) {
       setActiveDiagramId(next.length > 0 ? next[0].id : null);
     }
@@ -210,8 +251,8 @@ export function TrainingSessionDetail() {
     try {
       await deleteStage(id, deletingStageId);
       setDeletingStageId(null);
-    } catch {
-      // Error handling is done by the store
+    } catch (error) {
+      setSaveError(errorMessage(error));
     }
   };
 
@@ -226,7 +267,11 @@ export function TrainingSessionDetail() {
     // Swap positions
     [stages[idx], stages[newIdx]] = [stages[newIdx], stages[idx]];
     const newOrder = stages.map((s) => s.id);
-    await reorderStages(id!, newOrder);
+    try {
+      await reorderStages(id!, newOrder);
+    } catch (error) {
+      setSaveError(errorMessage(error));
+    }
   };
 
   const handleAddStage = async () => {
@@ -236,8 +281,8 @@ export function TrainingSessionDetail() {
       await addStage(id, { name: newStageName.trim(), order: nextOrder });
       setNewStageName('');
       setIsAddingStage(false);
-    } catch {
-      // Error handling is done by the store
+    } catch (error) {
+      setSaveError(errorMessage(error));
     }
   };
 
@@ -245,8 +290,8 @@ export function TrainingSessionDetail() {
     if (!id) return;
     try {
       await updateStage(id, stageId, data);
-    } catch {
-      // Error handling is done by the store
+    } catch (error) {
+      setSaveError(errorMessage(error));
     }
   };
 
@@ -260,7 +305,7 @@ export function TrainingSessionDetail() {
     );
   }
 
-  if (!currentSession) {
+  if (!currentSession || currentSession.id !== id) {
     return (
       <AppLayout>
         <div className="text-center py-20">
@@ -276,214 +321,281 @@ export function TrainingSessionDetail() {
     );
   }
 
-  const sortedStages = [...(currentSession.stages ?? [])].sort(
-    (a, b) => a.order - b.order,
-  );
+  const sortedStages = [...(currentSession.stages ?? [])].sort((a, b) => a.order - b.order);
+  if (currentSession.accessRole === 'VIEWER') return <ReadOnlySession session={currentSession} />;
 
   return (
     <AppLayout>
-      <div className="max-w-3xl space-y-6">
+      <div className="training-workspace space-y-5">
+        <div className="planner-heading training-planner-heading">
+          <p className="eyebrow mb-2">
+            PLAN DE ENTRENAMIENTO{currentSession.week ? ` · ${currentSession.week.name}` : ''}
+          </p>
+          <h1>{sessionName || 'Planificá la práctica.'}</h1>
+          <p className="text-xs text-slate-500 mt-2" role="status">
+            {pendingSaves > 0
+              ? 'Guardando cambios…'
+              : storeError
+                ? 'Hay cambios que no se pudieron guardar'
+                : 'Los campos se guardan al salir. Los diagramas tienen su propio botón de guardado.'}
+          </p>
+        </div>
+        {storeError && (
+          <div className="notice-error" role="alert">
+            {storeError}
+          </div>
+        )}
+        {draft.recovery && (
+          <div className="notice-success flex gap-4 flex-wrap">
+            Hay diagramas de una edición anterior sin guardar.
+            <button className="text-link" onClick={draft.restore}>
+              Recuperar
+            </button>
+            <button className="text-link" onClick={draft.clear}>
+              Descartar
+            </button>
+          </div>
+        )}
         {/* Back */}
         <button
-          onClick={() => navigate('/entrenamientos')}
+          onClick={() =>
+            navigate(
+              currentSession.weekId
+                ? `/entrenamientos?semana=${encodeURIComponent(currentSession.weekId)}`
+                : '/entrenamientos',
+            )
+          }
           className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
           Volver a entrenamientos
         </button>
 
-        {/* Header */}
-        <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
-          <div className="flex items-center gap-4">
-            <input
-              type="text"
-              value={sessionName}
-              onChange={(e) => setSessionName(e.target.value)}
-              onBlur={() => saveSessionField({ name: sessionName })}
-              className="text-xl font-bold text-gray-800 bg-transparent border-b-2 border-transparent hover:border-gray-300 focus:border-green-500 focus:outline-none flex-1"
-            />
-            <input
-              type="date"
-              value={sessionDate}
-              onChange={(e) => setSessionDate(e.target.value)}
-              onBlur={() => saveSessionField({ date: sessionDate })}
-              className="text-sm text-gray-500 bg-transparent border-b-2 border-transparent hover:border-gray-300 focus:border-green-500 focus:outline-none"
-            />
-          </div>
+        <div className="training-overview">
+          <details className="training-session-details">
+            <summary>
+              Datos y contexto de la sesión <span>Equipo, fecha, objetivo y asistencia</span>
+            </summary>
+            <div className="space-y-4 pt-4">
+              {/* Header */}
+              <div className="bg-white border border-gray-200 rounded-xl p-6 space-y-4">
+                <div className="flex flex-wrap items-center gap-4">
+                  <input
+                    type="text"
+                    value={sessionName}
+                    onChange={(e) => setSessionName(e.target.value)}
+                    onBlur={() => saveSessionField({ name: sessionName })}
+                    className="text-xl min-w-0 w-full sm:w-auto font-bold text-gray-800 bg-transparent border-b-2 border-transparent hover:border-gray-300 focus:border-green-500 focus:outline-none flex-1"
+                  />
+                  <input
+                    type="date"
+                    value={sessionDate}
+                    onChange={(e) => setSessionDate(e.target.value)}
+                    onBlur={() => saveSessionField({ date: sessionDate })}
+                    className="text-sm text-gray-500 bg-transparent border-b-2 border-transparent hover:border-gray-300 focus:border-green-500 focus:outline-none"
+                  />
+                </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Notas generales
-            </label>
-            <textarea
-              value={generalNotes}
-              onChange={(e) => setGeneralNotes(e.target.value)}
-              onBlur={() => saveSessionField({ generalNotes })}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:border-green-500 focus:ring-2 focus:ring-green-500 outline-none resize-y"
-              rows={3}
-              placeholder="Objetivos de la sesión, observaciones..."
-            />
-          </div>
-        </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Notas generales
+                  </label>
+                  <textarea
+                    value={generalNotes}
+                    onChange={(e) => setGeneralNotes(e.target.value)}
+                    onBlur={() => saveSessionField({ generalNotes })}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:border-green-500 focus:ring-2 focus:ring-green-500 outline-none resize-y"
+                    rows={3}
+                    placeholder="Objetivos de la sesión, observaciones..."
+                  />
+                </div>
+              </div>
 
-        {/* Field Editor */}
-        <div className="bg-white border border-gray-200 rounded-xl p-4">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Diagramas del ejercicio</h3>
-            <div className="flex items-center gap-2">
-              {(anyDirty(dirtyMap) || structureDirty) && (
-                <span className="text-xs text-amber-600 font-medium">
-                  Cambios sin guardar
+              <TrainingContextPanel key={currentSession.id} session={currentSession} />
+            </div>
+          </details>
+          <section className="panel p-5">
+            <div className="section-heading !mb-3">
+              <div>
+                <p className="eyebrow">EL RECORRIDO DE LA SESIÓN</p>
+                <h2>
+                  {sortedStages.reduce((sum, s) => sum + (s.duration || 15), 0)} minutos de trabajo
+                </h2>
+              </div>
+            </div>
+            <div className="training-timeline">
+              {sortedStages.map((s) => (
+                <span key={s.id} style={{ flex: s.duration || 15 }}>
+                  {s.name} · {s.duration || 15}′
                 </span>
-              )}
-              <button
-                type="button"
-                onClick={handleAddDiagram}
-                className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 flex items-center gap-1"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Agregar diagrama
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowTemplateModal(true)}
-                className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
-              >
-                Plantillas
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveDiagram}
-                disabled={(!anyDirty(dirtyMap) && !structureDirty) || isSavingDiagram}
-                className="px-3 py-1.5 text-sm text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSavingDiagram ? 'Guardando...' : 'Guardar diagrama'}
-              </button>
-            </div>
-          </div>
-
-          {saveError && (
-            <div
-              role="alert"
-              className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-            >
-              <span>{saveError}</span>
-              <button
-                type="button"
-                onClick={() => setSaveError(null)}
-                aria-label="Descartar error de guardado"
-                className="text-red-500 hover:text-red-700"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          )}
-
-          {/* Diagram selector */}
-          {diagrams.length > 0 ? (
-            <div className="flex flex-wrap gap-2 mb-4">
-              {diagrams.map((diagram, index) => (
-                <DiagramChip
-                  key={diagram.id}
-                  diagram={diagram}
-                  index={index}
-                  total={diagrams.length}
-                  active={diagram.id === activeDiagramId}
-                  dirty={!!dirtyMap[diagram.id]}
-                  onSelect={() => setActiveDiagramId(diagram.id)}
-                  onRename={(name) => handleRenameDiagram(diagram.id, name)}
-                  onDelete={() => setDeletingDiagramId(diagram.id)}
-                  onMove={(dir) => handleMoveDiagram(diagram.id, dir)}
-                />
               ))}
             </div>
-          ) : (
-            <p className="text-sm text-gray-500 mb-4">Sin diagramas. Agregá uno para empezar.</p>
-          )}
-
-          {activeDiagram ? (
-            <FieldEditor
-              key={activeDiagram.id}
-              diagram={activeDiagram}
-              onChange={handleDiagramChange}
-            />
-          ) : (
-            <p className="text-sm text-gray-500 py-6 text-center">
-              Sin diagrama activo. Agregá un diagrama para editar.
-            </p>
-          )}
+          </section>
         </div>
 
-        <TemplateModal
-          isOpen={showTemplateModal}
-          currentDiagram={activeDiagram ?? { items: [] }}
-          onClose={() => setShowTemplateModal(false)}
-          onAddTemplate={handleAddTemplate}
-        />
+        <div className="training-detail-grid">
+          {/* Field Editor */}
+          <div className="training-board-panel">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <p className="eyebrow">PIZARRA TÁCTICA</p>
+                <h3 className="text-lg font-semibold mt-1">Dale forma al ejercicio.</h3>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {(anyDirty(dirtyMap) || structureDirty) && (
+                  <span className="text-xs text-amber-600 font-medium">Cambios sin guardar</span>
+                )}
+                <button
+                  type="button"
+                  onClick={handleAddDiagram}
+                  className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Agregar diagrama
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowTemplateModal(true)}
+                  className="px-3 py-1.5 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200"
+                >
+                  Plantillas
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveDiagram}
+                  disabled={(!anyDirty(dirtyMap) && !structureDirty) || isSavingDiagram}
+                  className="px-3 py-1.5 text-sm text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSavingDiagram ? 'Guardando...' : 'Guardar diagrama'}
+                </button>
+              </div>
+            </div>
 
-        {/* Stages */}
-        <div className="space-y-3">
-          <h2 className="text-lg font-semibold text-gray-800">Etapas</h2>
+            {saveError && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              >
+                <span>{saveError}</span>
+                <button
+                  type="button"
+                  onClick={() => setSaveError(null)}
+                  aria-label="Descartar error de guardado"
+                  className="text-red-500 hover:text-red-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
 
-          {sortedStages.map((stage, index) => (
-            <StageCard
-              key={stage.id}
-              stage={stage}
-              index={index}
-              total={sortedStages.length}
-              onDelete={() => setDeletingStageId(stage.id)}
-              onReorder={(dir) => handleReorder(stage.id, dir)}
-              onSave={(data) => handleStageFieldSave(stage.id, data)}
-            />
-          ))}
+            {/* Diagram selector */}
+            {diagrams.length > 0 ? (
+              <div className="flex flex-wrap gap-2 mb-4">
+                {diagrams.map((diagram, index) => (
+                  <DiagramChip
+                    key={diagram.id}
+                    diagram={diagram}
+                    index={index}
+                    total={diagrams.length}
+                    active={diagram.id === activeDiagramId}
+                    dirty={!!dirtyMap[diagram.id]}
+                    onSelect={() => setActiveDiagramId(diagram.id)}
+                    onRename={(name) => handleRenameDiagram(diagram.id, name)}
+                    onDelete={() => setDeletingDiagramId(diagram.id)}
+                    onMove={(dir) => handleMoveDiagram(diagram.id, dir)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500 mb-4">Sin diagramas. Agregá uno para empezar.</p>
+            )}
 
-          {/* Add stage */}
-          {isAddingStage ? (
-            <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center gap-2">
-              <input
-                type="text"
-                value={newStageName}
-                onChange={(e) => setNewStageName(e.target.value)}
-                className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
-                placeholder="Nombre de la etapa"
-                autoFocus
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleAddStage();
-                  if (e.key === 'Escape') {
+            {activeDiagram ? (
+              <FieldEditor
+                key={activeDiagram.id}
+                diagram={activeDiagram}
+                onChange={handleDiagramChange}
+                disabled={isSavingDiagram}
+              />
+            ) : (
+              <p className="text-sm text-gray-500 py-6 text-center">
+                Sin diagrama activo. Agregá un diagrama para editar.
+              </p>
+            )}
+          </div>
+
+          <TemplateModal
+            isOpen={showTemplateModal}
+            currentDiagram={activeDiagram ?? { items: [] }}
+            onClose={() => setShowTemplateModal(false)}
+            onAddTemplate={handleAddTemplate}
+          />
+
+          {/* Stages */}
+          <div className="training-stage-list">
+            <h2 className="text-lg font-semibold text-gray-800">Etapas</h2>
+
+            {sortedStages.map((stage, index) => (
+              <StageCard
+                key={stage.id}
+                stage={stage}
+                index={index}
+                total={sortedStages.length}
+                onDelete={() => setDeletingStageId(stage.id)}
+                onReorder={(dir) => handleReorder(stage.id, dir)}
+                onSave={(data) => handleStageFieldSave(stage.id, data)}
+                templates={templates}
+                onUseExercise={handleAddTemplate}
+              />
+            ))}
+
+            {/* Add stage */}
+            {isAddingStage ? (
+              <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newStageName}
+                  onChange={(e) => setNewStageName(e.target.value)}
+                  className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
+                  placeholder="Nombre de la etapa"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleAddStage();
+                    if (e.key === 'Escape') {
+                      setIsAddingStage(false);
+                      setNewStageName('');
+                    }
+                  }}
+                />
+                <button
+                  onClick={handleAddStage}
+                  disabled={!newStageName.trim()}
+                  className="px-3 py-2 text-sm text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                >
+                  Agregar
+                </button>
+                <button
+                  onClick={() => {
                     setIsAddingStage(false);
                     setNewStageName('');
-                  }
-                }}
-              />
+                  }}
+                  className="px-3 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
               <button
-                onClick={handleAddStage}
-                disabled={!newStageName.trim()}
-                className="px-3 py-2 text-sm text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                onClick={() => setIsAddingStage(true)}
+                className="w-full py-3 text-sm text-green-600 border-2 border-dashed border-green-300 rounded-xl hover:bg-green-50 transition-colors font-medium flex items-center justify-center gap-2"
               >
-                Agregar
+                <Plus className="w-4 h-4" />
+                Agregar etapa
               </button>
-              <button
-                onClick={() => {
-                  setIsAddingStage(false);
-                  setNewStageName('');
-                }}
-                className="px-3 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
-              >
-                Cancelar
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setIsAddingStage(true)}
-              className="w-full py-3 text-sm text-green-600 border-2 border-dashed border-green-300 rounded-xl hover:bg-green-50 transition-colors font-medium flex items-center justify-center gap-2"
-            >
-              <Plus className="w-4 h-4" />
-              Agregar etapa
-            </button>
-          )}
+            )}
+          </div>
         </div>
       </div>
-
       <ConfirmDialog
         isOpen={!!deletingStageId}
         onClose={() => setDeletingStageId(null)}
@@ -514,9 +626,20 @@ interface StageCardProps {
   onDelete: () => void;
   onReorder: (dir: 'up' | 'down') => void;
   onSave: (data: Record<string, any>) => void;
+  templates: ExerciseTemplate[];
+  onUseExercise: (diagram: FieldDiagram) => void;
 }
 
-function StageCard({ stage, index, total, onDelete, onReorder, onSave }: StageCardProps) {
+function StageCard({
+  stage,
+  index,
+  total,
+  onDelete,
+  onReorder,
+  onSave,
+  templates,
+  onUseExercise,
+}: StageCardProps) {
   const [name, setName] = useState(stage.name);
   const [notes, setNotes] = useState(stage.notes ?? '');
   const [isNotesOpen, setIsNotesOpen] = useState(false);
@@ -527,7 +650,7 @@ function StageCard({ stage, index, total, onDelete, onReorder, onSave }: StageCa
   }, [stage.name, stage.notes]);
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4">
+    <div className="bg-white border border-gray-200 rounded-xl p-5 border-l-4 border-l-green-600">
       <div className="flex items-start gap-3">
         {/* Reorder buttons */}
         <div className="flex flex-col items-center gap-0.5 pt-1">
@@ -550,6 +673,29 @@ function StageCard({ stage, index, total, onDelete, onReorder, onSave }: StageCa
 
         {/* Content */}
         <div className="flex-1 min-w-0">
+          <div className="grid sm:grid-cols-[100px_1fr] gap-3 mb-3">
+            <label>
+              <span className="field-label">Minutos</span>
+              <input
+                type="number"
+                min={1}
+                max={240}
+                className="workspace-input"
+                defaultValue={stage.duration || 15}
+                onBlur={(e) => onSave({ duration: Number(e.target.value) })}
+              />
+            </label>
+            <label>
+              <span className="field-label">Objetivo de la etapa</span>
+              <input
+                className="workspace-input"
+                defaultValue={stage.objective || ''}
+                placeholder="Ej.: Crear líneas de pase"
+                maxLength={1000}
+                onBlur={(e) => onSave({ objective: e.target.value })}
+              />
+            </label>
+          </div>
           <input
             type="text"
             value={name}
@@ -569,6 +715,55 @@ function StageCard({ stage, index, total, onDelete, onReorder, onSave }: StageCa
               autoFocus
             />
           )}
+          <div className="mt-4">
+            <label>
+              <span className="field-label">Ejercicios de esta etapa</span>
+              <select
+                className="workspace-input"
+                value=""
+                onChange={(e) => {
+                  if (e.target.value)
+                    onSave({
+                      exerciseIds: [...(stage.exercises?.map((ex) => ex.id) || []), e.target.value],
+                    });
+                }}
+              >
+                <option value="">Agregar desde la biblioteca…</option>
+                {templates
+                  .filter((t) => !stage.exercises?.some((ex) => ex.id === t.id))
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} · {t.duration || 15}′
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {stage.exercises?.map((exercise) => (
+              <div key={exercise.id} className="mt-2 p-3 rounded-lg bg-slate-50 text-xs">
+                <div className="flex justify-between gap-2">
+                  <strong>{exercise.name}</strong>
+                  <button
+                    aria-label={`Quitar ${exercise.name}`}
+                    onClick={() =>
+                      onSave({
+                        exerciseIds: stage.exercises
+                          ?.filter((ex) => ex.id !== exercise.id)
+                          .map((ex) => ex.id),
+                      })
+                    }
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+                <p className="text-slate-500 mt-1">
+                  {exercise.duration} minutos · {exercise.objective || 'Ejercicio de biblioteca'}
+                </p>
+                <button className="text-link mt-2" onClick={() => onUseExercise(exercise.diagram)}>
+                  Sumar diagrama a la pizarra
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Actions */}
@@ -675,7 +870,9 @@ function DiagramChip({
         }`}
       />
 
-      {dirty && <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Cambios sin guardar" />}
+      {dirty && (
+        <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Cambios sin guardar" />
+      )}
 
       <button
         type="button"

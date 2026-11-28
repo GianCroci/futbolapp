@@ -9,6 +9,7 @@ interface EventFormProps {
   teamId: string;
   formationId: string;
   players: FormationPlayer[];
+  duration?: number;
 }
 
 const EVENT_TYPES: { value: MatchEventType; label: string }[] = [
@@ -18,7 +19,14 @@ const EVENT_TYPES: { value: MatchEventType; label: string }[] = [
   { value: 'RED_CARD', label: 'Tarjeta roja' },
 ];
 
-export function EventForm({ isOpen, onClose, teamId, formationId, players }: EventFormProps) {
+export function EventForm({
+  isOpen,
+  onClose,
+  teamId,
+  formationId,
+  players,
+  duration = 90,
+}: EventFormProps) {
   const { createEvent } = useMatchEventStore();
   const [playerId, setPlayerId] = useState('');
   const [eventType, setEventType] = useState<MatchEventType>('GOAL');
@@ -30,6 +38,13 @@ export function EventForm({ isOpen, onClose, teamId, formationId, players }: Eve
     e.preventDefault();
     if (!playerId) {
       setError('Seleccioná un jugador');
+      return;
+    }
+    if (
+      minute !== '' &&
+      (!Number.isInteger(Number(minute)) || Number(minute) < 0 || Number(minute) > duration)
+    ) {
+      setError(`El minuto debe estar entre 0 y ${duration}`);
       return;
     }
 
@@ -47,7 +62,8 @@ export function EventForm({ isOpen, onClose, teamId, formationId, players }: Eve
     } catch (err: unknown) {
       const message =
         err && typeof err === 'object' && 'response' in err
-          ? ((err as { response?: { data?: { error?: string } } }).response?.data?.error ?? 'Error al guardar')
+          ? ((err as { response?: { data?: { error?: string } } }).response?.data?.error ??
+            'Error al guardar')
           : 'Error al guardar';
       setError(message);
     } finally {
@@ -119,10 +135,10 @@ export function EventForm({ isOpen, onClose, teamId, formationId, players }: Eve
             id="minute"
             type="number"
             min={0}
-            max={120}
+            max={duration}
             value={minute}
             onChange={(e) => setMinute(e.target.value)}
-            placeholder="0-120"
+            placeholder={`0-${duration}`}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
           />
         </div>

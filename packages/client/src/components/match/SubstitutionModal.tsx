@@ -10,6 +10,7 @@ interface SubstitutionModalProps {
   formationId: string;
   starters: FormationPlayer[];
   substitutes: FormationPlayer[];
+  duration?: number;
 }
 
 export function SubstitutionModal({
@@ -19,6 +20,7 @@ export function SubstitutionModal({
   formationId,
   starters,
   substitutes,
+  duration = 90,
 }: SubstitutionModalProps) {
   const { createSubstitution } = useSubstitutionStore();
   const [playerOutId, setPlayerOutId] = useState('');
@@ -60,8 +62,8 @@ export function SubstitutionModal({
     }
 
     const minuteNum = parseInt(minute, 10);
-    if (isNaN(minuteNum) || minuteNum < 0 || minuteNum > 120) {
-      setError('El minuto debe ser entre 0 y 120');
+    if (isNaN(minuteNum) || minuteNum < 0 || minuteNum > duration) {
+      setError(`El minuto debe ser entre 0 y ${duration}`);
       return;
     }
 
@@ -142,10 +144,10 @@ export function SubstitutionModal({
             id="minute"
             type="number"
             min={0}
-            max={120}
+            max={duration}
             value={minute}
             onChange={(e) => setMinute(e.target.value)}
-            placeholder="0-120"
+            placeholder={`0-${duration}`}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none"
           />
         </div>

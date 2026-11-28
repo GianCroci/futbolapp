@@ -1,77 +1,67 @@
-import { PrismaClient, MatchEventType } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { MatchEventType } from '@prisma/client';
+import { prisma } from '../config/prisma';
+import { validateMatchTimeline } from '../utils/matchTimeline';
+import { badRequest } from '../utils/validation';
 
 export async function createEvent(
   formationId: string,
   playerId: string,
   eventType: MatchEventType,
-  minute?: number | null
+  minute?: number | null,
 ) {
-  // Validate player belongs to the formation
-  const formationPlayer = await prisma.formationPlayer.findUnique({
-    where: { formationId_playerId: { formationId, playerId } },
-  });
-  if (!formationPlayer) {
-    throw new Error('Player is not part of this formation');
-  }
-
-  // Validate minute range if provided
-  if (minute !== null && minute !== undefined) {
-    if (!Number.isInteger(minute) || minute < 0 || minute > 120) {
-      throw new Error('Minute must be an integer between 0 and 120');
-    }
-  }
-
-  return prisma.matchEvent.create({
-    data: {
-      formationId,
-      playerId,
-      eventType,
-      minute: minute ?? null,
+  return prisma.$transaction(
+    async (tx) => {
+      const formation = await tx.formation.findUniqueOrThrow({
+        where: { id: formationId },
+        include: { players: true, substitutions: true, events: true },
+      });
+      if (!formation.players.some((p) => p.playerId === playerId))
+        badRequest('El jugador no pertenece a esta formación');
+      validateMatchTimeline(
+        formation.players,
+        formation.substitutions,
+        [...formation.events, { playerId, eventType, minute: minute ?? null }],
+        formation.duration,
+      );
+      return tx.matchEvent.create({
+        data: { formationId, playerId, eventType, minute: minute ?? null },
+        include: { player: true },
+      });
     },
-    include: {
-      player: true,
-    },
-  });
+    { isolationLevel: 'Serializable' },
+  );
 }
-
 export async function listEvents(formationId: string) {
   return prisma.matchEvent.findMany({
     where: { formationId },
-    include: {
-      player: true,
-    },
+    include: { player: true },
     orderBy: { minute: 'asc' },
   });
 }
-
 export async function deleteEvent(formationId: string, eventId: string) {
-  const event = await prisma.matchEvent.findFirst({
-    where: { id: eventId, formationId },
-  });
-  if (!event) return false;
-
-  await prisma.matchEvent.delete({ where: { id: eventId } });
-  return true;
+  const result = await prisma.matchEvent.deleteMany({ where: { id: eventId, formationId } });
+  return result.count > 0;
 }
-
 export async function updateEvent(
+  formationId: string,
   eventId: string,
-  data: { minute?: number | null; eventType?: MatchEventType }
+  data: { minute?: number | null; eventType?: MatchEventType },
 ) {
-  // Validate minute range if provided
-  if (data.minute !== null && data.minute !== undefined) {
-    if (!Number.isInteger(data.minute) || data.minute < 0 || data.minute > 120) {
-      throw new Error('Minute must be an integer between 0 and 120');
-    }
-  }
-
-  return prisma.matchEvent.update({
-    where: { id: eventId },
-    data,
-    include: {
-      player: true,
+  return prisma.$transaction(
+    async (tx) => {
+      const formation = await tx.formation.findUniqueOrThrow({
+        where: { id: formationId },
+        include: { players: true, substitutions: true, events: true },
+      });
+      if (!formation.events.some((e) => e.id === eventId)) return null;
+      validateMatchTimeline(
+        formation.players,
+        formation.substitutions,
+        formation.events.map((e) => (e.id === eventId ? { ...e, ...data } : e)),
+        formation.duration,
+      );
+      return tx.matchEvent.update({ where: { id: eventId }, data, include: { player: true } });
     },
-  });
+    { isolationLevel: 'Serializable' },
+  );
 }

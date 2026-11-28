@@ -1,10 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import jwksClient from 'jwks-rsa';
-import { getJwksUri, getIssuer } from '../config/auth0';
+import { getJwksUri, getIssuer, auth0Config } from '../config/auth0';
 import { findOrCreateUser } from '../services/auth.service';
 
 export interface AuthRequest extends Request {
+  teamOwnerId?: string;
+  teamRole?: string;
   user?: {
     sub: string;
     userId: string; // DB UUID — the one foreign keys actually reference
@@ -30,6 +32,10 @@ function getKey(header: jwt.JwtHeader, callback: jwt.SigningKeyCallback) {
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  if ((req as AuthRequest).user) {
+    next();
+    return;
+  }
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -39,12 +45,18 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
 
   const token = authHeader.split(' ')[1];
 
-  // Verify ID token — only check issuer (no audience for ID tokens)
+  if (!auth0Config.audience) {
+    res
+      .status(503)
+      .json({ error: 'El acceso está temporalmente sin configurar. Contactá al administrador.' });
+    return;
+  }
   jwt.verify(
     token,
     getKey,
     {
       issuer: getIssuer(),
+      audience: auth0Config.audience,
       algorithms: ['RS256'],
     },
     async (err, decoded) => {
@@ -71,8 +83,8 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
         next();
       } catch (lookupErr) {
         console.error('[Auth] Failed to resolve user:', lookupErr);
-        res.status(401).json({ error: 'No se pudo resolver el usuario' });
+        res.status(503).json({ error: 'No se pudo conectar con tu cuenta. Intentá nuevamente.' });
       }
-    }
+    },
   );
 }

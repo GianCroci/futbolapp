@@ -1,57 +1,59 @@
-import { Pencil, Shirt, Trash2, Users } from 'lucide-react';
+import { ArrowUpRight, Pencil, Shirt, Trash2, Users } from 'lucide-react';
 import { Team } from '../../types';
-
-interface TeamCardProps {
+interface Props {
   team: Team;
-  onEdit: (team: Team) => void;
-  onDelete: (team: Team) => void;
-  onClick: (team: Team) => void;
+  onEdit: (t: Team) => void;
+  onDelete: (t: Team) => void;
+  onClick: (t: Team) => void;
 }
-
-export function TeamCard({ team, onEdit, onDelete, onClick }: TeamCardProps) {
+export function TeamCard({ team, onEdit, onDelete, onClick }: Props) {
   return (
-    <div
-      className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md hover:border-green-300 transition-all cursor-pointer group"
-      onClick={() => onClick(team)}
-    >
-      <div className="flex items-start justify-between mb-4">
-        <h3 className="text-lg font-semibold text-gray-800 group-hover:text-green-700 transition-colors">
-          {team.name}
-        </h3>
-        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+    <article className="club-card">
+      <div className="flex items-start justify-between">
+        <span className="club-monogram">
+          {team.name
+            .split(' ')
+            .slice(0, 2)
+            .map((w) => w[0])
+            .join('')
+            .toUpperCase()}
+        </span>
+        <div className="flex gap-1">
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onEdit(team);
-            }}
-            className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-            title="Editar"
+            className="icon-button"
+            disabled={team.accessRole === 'VIEWER'}
+            onClick={() => onEdit(team)}
+            aria-label={`Editar ${team.name}`}
           >
-            <Pencil className="w-4 h-4" />
+            <Pencil size={16} />
           </button>
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(team);
-            }}
-            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-            title="Eliminar"
+            className="icon-button"
+            onClick={() => onDelete(team)}
+            disabled={!!team.accessRole && team.accessRole !== 'OWNER'}
+            aria-label={`Eliminar ${team.name}`}
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 size={16} />
           </button>
         </div>
       </div>
-
-      <div className="flex gap-4 text-sm text-gray-500">
-        <div className="flex items-center gap-1.5">
-          <Users className="w-4 h-4" />
-          <span>{team._count?.players ?? 0} jugadores</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Shirt className="w-4 h-4" />
-          <span>{team._count?.formations ?? 0} formaciones</span>
-        </div>
+      <p className="eyebrow mt-5">
+        {team.competition || 'Mi equipo'} · {team.season || 'Temporada actual'}
+      </p>
+      <button className="club-title" onClick={() => onClick(team)}>
+        {team.name}
+        <ArrowUpRight size={23} />
+      </button>
+      <div className="club-card-bottom">
+        <span>
+          <Users size={16} />
+          {team._count?.players ?? 0} jugadores
+        </span>
+        <span>
+          <Shirt size={16} />
+          {team._count?.formations ?? 0} formaciones
+        </span>
       </div>
-    </div>
+    </article>
   );
 }

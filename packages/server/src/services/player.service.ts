@@ -1,7 +1,6 @@
-import { PrismaClient } from '@prisma/client';
-import { Position } from '@prisma/client';
+import { Position, Prisma } from '@prisma/client';
 
-const prisma = new PrismaClient();
+import { prisma } from '../config/prisma';
 
 interface PlayerInput {
   name: string;
@@ -9,14 +8,14 @@ interface PlayerInput {
   dorsal?: number | null;
 }
 
-export async function listPlayers(teamId: string, userId: string, positions?: string[]) {
+export async function listPlayers(teamId: string, userId: string, positions?: string[], archived = false) {
   const team = await prisma.team.findFirst({ where: { id: teamId, userId } });
   if (!team) return null;
 
-  const where: { teamId: string; position?: { in: Position[] } } = { teamId };
+  const where: Prisma.PlayerWhereInput = { teamId, archivedAt: archived ? { not: null } : null };
   if (positions && positions.length > 0) {
     const valid = positions.filter((p): p is Position =>
-      Object.values(Position).includes(p as Position)
+      Object.values(Position).includes(p as Position),
     );
     if (valid.length > 0) {
       where.position = { in: valid };
@@ -56,7 +55,7 @@ export async function updatePlayer(
   teamId: string,
   playerId: string,
   userId: string,
-  data: Partial<PlayerInput>
+  data: Partial<PlayerInput>,
 ) {
   const team = await prisma.team.findFirst({ where: { id: teamId, userId } });
   if (!team) return null;
@@ -81,6 +80,9 @@ export async function deletePlayer(teamId: string, playerId: string, userId: str
   const player = await prisma.player.findFirst({ where: { id: playerId, teamId } });
   if (!player) return false;
 
-  await prisma.player.delete({ where: { id: playerId } });
+  await prisma.player.update({
+    where: { id: playerId },
+    data: { archivedAt: new Date(), dorsal: null },
+  });
   return true;
 }

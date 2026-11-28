@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import api from '../services/api';
+import api, { errorMessage } from '../services/api';
 import {
   TrainingSession,
   TrainingStage,
@@ -8,166 +8,165 @@ import {
   CreateTrainingStagePayload,
   UpdateTrainingStagePayload,
 } from '../types';
-
 interface TrainingState {
   sessions: TrainingSession[];
+  nextCursor: string | null;
   currentSession: TrainingSession | null;
   isLoading: boolean;
+  pendingSaves: number;
   error: string | null;
-
-  fetchSessions: () => Promise<void>;
+  weekFilter: string;
+  fetchSessions: (append?: boolean, weekId?: string) => Promise<void>;
   fetchSession: (id: string) => Promise<void>;
-  createSession: (data: CreateTrainingSessionPayload) => Promise<TrainingSession | undefined>;
+  createSession: (data: CreateTrainingSessionPayload) => Promise<TrainingSession>;
   updateSession: (id: string, data: UpdateTrainingSessionPayload) => Promise<boolean>;
   deleteSession: (id: string) => Promise<void>;
-
-  addStage: (sessionId: string, data: CreateTrainingStagePayload) => Promise<void>;
-  updateStage: (sessionId: string, stageId: string, data: UpdateTrainingStagePayload) => Promise<void>;
-  deleteStage: (sessionId: string, stageId: string) => Promise<void>;
-  reorderStages: (sessionId: string, order: string[]) => Promise<void>;
+  addStage: (id: string, data: CreateTrainingStagePayload) => Promise<void>;
+  updateStage: (id: string, stageId: string, data: UpdateTrainingStagePayload) => Promise<void>;
+  deleteStage: (id: string, stageId: string) => Promise<void>;
+  reorderStages: (id: string, order: string[]) => Promise<void>;
 }
-
-export const useTrainingStore = create<TrainingState>((set) => ({
+let loadVersion = 0;
+const queues = new Map<string, Promise<unknown>>();
+// Preserve field-save order for a session, including slow requests.
+function enqueue<T>(id: string, operation: () => Promise<T>): Promise<T> {
+  const next = (queues.get(id) || Promise.resolve()).catch(() => {}).then(operation);
+  queues.set(id, next);
+  void next
+    .finally(() => {
+      if (queues.get(id) === next) queues.delete(id);
+    })
+    .catch(() => {});
+  return next;
+}
+export const useTrainingStore = create<TrainingState>((set, get) => ({
   sessions: [],
+  weekFilter: '',
+  nextCursor: null,
   currentSession: null,
   isLoading: false,
+  pendingSaves: 0,
   error: null,
-
-  fetchSessions: async () => {
+  fetchSessions: async (append = false, weekId = get().weekFilter) => {
+    const version = ++loadVersion;
+    set({ weekFilter: weekId });
     set({ isLoading: true, error: null });
     try {
-      const response = await api.get<TrainingSession[]>('/training-sessions');
-      set({ sessions: response.data, isLoading: false });
-    } catch {
-      set({ error: 'Error al cargar las sesiones de entrenamiento', isLoading: false });
-    }
-  },
-
-  fetchSession: async (id: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await api.get<TrainingSession>(`/training-sessions/${id}`);
-      set({ currentSession: response.data, isLoading: false });
-    } catch {
-      set({ error: 'Error al cargar la sesión de entrenamiento', isLoading: false });
-    }
-  },
-
-  createSession: async (data: CreateTrainingSessionPayload) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await api.post<TrainingSession>('/training-sessions', data);
-      set((state) => ({ sessions: [...state.sessions, response.data], isLoading: false }));
-      return response.data;
-    } catch {
-      set({ error: 'Error al crear la sesión de entrenamiento', isLoading: false });
-    }
-  },
-
-  updateSession: async (id: string, data: UpdateTrainingSessionPayload) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await api.put<TrainingSession>(`/training-sessions/${id}`, data);
+      const { data, headers } = await api.get<TrainingSession[]>('/training-sessions', {
+        params: {
+          limit: 24,
+          ...(weekId && { weekId }),
+          ...(append && get().nextCursor ? { cursor: get().nextCursor } : {}),
+        },
+      });
+      if (version !== loadVersion) return;
       set((state) => ({
-        sessions: state.sessions.map((s) => (s.id === id ? response.data : s)),
-        currentSession: state.currentSession?.id === id ? response.data : state.currentSession,
-        isLoading: false,
+        sessions: append
+          ? [
+              ...state.sessions,
+              ...data.filter((session) => !state.sessions.some((old) => old.id === session.id)),
+            ]
+          : data,
+        nextCursor: headers?.['x-next-cursor'] || null,
       }));
+    } catch (e) {
+      if (version === loadVersion) set({ error: errorMessage(e) });
+    } finally {
+      if (version === loadVersion) set({ isLoading: false });
+    }
+  },
+  fetchSession: async (id) => {
+    const version = ++loadVersion;
+    set({ isLoading: true, currentSession: null, error: null });
+    try {
+      const { data } = await api.get<TrainingSession>(`/training-sessions/${id}`);
+      if (version === loadVersion) set({ currentSession: data });
+    } catch (e) {
+      if (version === loadVersion) set({ error: errorMessage(e) });
+    } finally {
+      if (version === loadVersion) set({ isLoading: false });
+    }
+  },
+  createSession: async (input) => {
+    const { data } = await api.post<TrainingSession>('/training-sessions', input);
+    set((s) => ({ sessions: [data, ...s.sessions] }));
+    return data;
+  },
+  updateSession: async (id, input) => {
+    set((s) => ({ pendingSaves: s.pendingSaves + 1, error: null }));
+    try {
+      await enqueue(id, async () => {
+        const current = get().currentSession;
+        const { data } = await api.put<TrainingSession>(`/training-sessions/${id}`, {
+          ...input,
+          expectedUpdatedAt: current?.id === id ? current.updatedAt : undefined,
+        });
+        set((s) => ({
+          currentSession:
+            s.currentSession?.id === id ? { ...s.currentSession, ...data } : s.currentSession,
+          sessions: s.sessions.map((session) => (session.id === id ? data : session)),
+        }));
+      });
       return true;
-    } catch {
-      set({ error: 'Error al actualizar la sesión de entrenamiento', isLoading: false });
+    } catch (e) {
+      set({ error: errorMessage(e) });
       return false;
+    } finally {
+      set((s) => ({ pendingSaves: Math.max(0, s.pendingSaves - 1) }));
     }
   },
-
-  deleteSession: async (id: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      await api.delete(`/training-sessions/${id}`);
-      set((state) => ({
-        sessions: state.sessions.filter((s) => s.id !== id),
-        currentSession: state.currentSession?.id === id ? null : state.currentSession,
-        isLoading: false,
-      }));
-    } catch {
-      set({ error: 'Error al eliminar la sesión de entrenamiento', isLoading: false });
-    }
+  deleteSession: async (id) => {
+    await api.delete(`/training-sessions/${id}`);
+    set((s) => ({
+      sessions: s.sessions.filter((t) => t.id !== id),
+      currentSession: s.currentSession?.id === id ? null : s.currentSession,
+    }));
   },
-
-  addStage: async (sessionId: string, data: CreateTrainingStagePayload) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await api.post<TrainingStage>(`/training-sessions/${sessionId}/stages`, data);
-      set((state) => ({
-        currentSession: state.currentSession
-          ? {
-              ...state.currentSession,
-              stages: [...(state.currentSession.stages || []), response.data],
-            }
-          : null,
-        isLoading: false,
+  addStage: async (id, input) => {
+    const { data } = await api.post<TrainingStage>(`/training-sessions/${id}/stages`, input);
+    if (get().currentSession?.id === id)
+      set((s) => ({
+        currentSession: {
+          ...s.currentSession!,
+          stages: [...(s.currentSession!.stages || []), data],
+        },
       }));
-    } catch {
-      set({ error: 'Error al agregar la etapa de entrenamiento', isLoading: false });
-    }
   },
-
-  updateStage: async (sessionId: string, stageId: string, data: UpdateTrainingStagePayload) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await api.put<TrainingStage>(
-        `/training-sessions/${sessionId}/stages/${stageId}`,
-        data,
-      );
-      set((state) => ({
-        currentSession: state.currentSession
-          ? {
-              ...state.currentSession,
-              stages: (state.currentSession.stages || []).map((s) =>
-                s.id === stageId ? response.data : s,
-              ),
-            }
-          : null,
-        isLoading: false,
-      }));
-    } catch {
-      set({ error: 'Error al actualizar la etapa de entrenamiento', isLoading: false });
-    }
+  updateStage: async (id, stageId, input) => {
+    await enqueue(id, async () => {
+      const stage = get().currentSession?.stages?.find((stage) => stage.id === stageId);
+      const { data } = await api.put<TrainingStage>(`/training-sessions/${id}/stages/${stageId}`, {
+        ...input,
+        expectedUpdatedAt: stage?.updatedAt,
+      });
+      if (get().currentSession?.id === id)
+        set((s) => ({
+          currentSession: {
+            ...s.currentSession!,
+            stages: s.currentSession!.stages?.map((t) => (t.id === stageId ? data : t)),
+          },
+        }));
+    });
   },
-
-  deleteStage: async (sessionId: string, stageId: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      await api.delete(`/training-sessions/${sessionId}/stages/${stageId}`);
-      set((state) => ({
-        currentSession: state.currentSession
-          ? {
-              ...state.currentSession,
-              stages: (state.currentSession.stages || []).filter((s) => s.id !== stageId),
-            }
-          : null,
-        isLoading: false,
+  deleteStage: async (id, stageId) => {
+    await api.delete(`/training-sessions/${id}/stages/${stageId}`);
+    if (get().currentSession?.id === id)
+      set((s) => ({
+        currentSession: {
+          ...s.currentSession!,
+          stages: s.currentSession!.stages?.filter((t) => t.id !== stageId),
+        },
       }));
-    } catch {
-      set({ error: 'Error al eliminar la etapa de entrenamiento', isLoading: false });
-    }
   },
-
-  reorderStages: async (sessionId: string, order: string[]) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await api.patch<TrainingStage[]>(
-        `/training-sessions/${sessionId}/stages/reorder`,
-        { order },
-      );
-      set((state) => ({
-        currentSession: state.currentSession
-          ? { ...state.currentSession, stages: response.data }
-          : null,
-        isLoading: false,
-      }));
-    } catch {
-      set({ error: 'Error al reordenar las etapas de entrenamiento', isLoading: false });
-    }
+  reorderStages: async (id, order) => {
+    const { data } = await api.patch<TrainingStage[]>(`/training-sessions/${id}/stages/reorder`, {
+      order,
+    });
+    if (get().currentSession?.id === id)
+      set((s) => ({ currentSession: { ...s.currentSession!, stages: data } }));
   },
 }));
+window.addEventListener('futbolapp:logout', () => {
+  loadVersion++;
+  useTrainingStore.setState(useTrainingStore.getInitialState(), true);
+});

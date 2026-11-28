@@ -1,3 +1,4 @@
+let fetchVersion = 0;
 import { create } from 'zustand';
 import api from '../services/api';
 import { Team } from '../types';
@@ -24,22 +25,28 @@ export const useTeamStore = create<TeamState>((set, get) => ({
   clearError: () => set({ error: null }),
 
   fetchTeams: async () => {
-    set({ isLoading: true, error: null });
+    const version = ++fetchVersion;
+    set({ isLoading: true, error: null, currentTeam: null });
     try {
       const response = await api.get('/teams');
+      if (version !== fetchVersion) return;
       set({ teams: response.data, isLoading: false });
     } catch (error: unknown) {
+      if (version !== fetchVersion) return;
       const message = error instanceof Error ? error.message : 'Error al cargar equipos';
       set({ error: message, isLoading: false });
     }
   },
 
   fetchTeam: async (teamId: string) => {
-    set({ isLoading: true, error: null });
+    const version = ++fetchVersion;
+    set({ isLoading: true, error: null, currentTeam: null });
     try {
       const response = await api.get(`/teams/${teamId}`);
+      if (version !== fetchVersion) return;
       set({ currentTeam: response.data, isLoading: false });
     } catch (error: unknown) {
+      if (version !== fetchVersion) return;
       const message = error instanceof Error ? error.message : 'Error al cargar el equipo';
       set({ error: message, isLoading: false });
     }
@@ -67,3 +74,8 @@ export const useTeamStore = create<TeamState>((set, get) => ({
     }));
   },
 }));
+
+window.addEventListener('futbolapp:logout', () => {
+  fetchVersion++;
+  useTeamStore.setState(useTeamStore.getInitialState(), true);
+});

@@ -15,13 +15,13 @@ const HEIGHTS = [42, 68, 52, 88, 62, 96, 74, 58];
 
 /**
  * Mini insights preview: an SVG bar chart that grows bar-by-bar on scroll,
- * beside an AI insight card with a looping pulse (SC-LAND-7). Under
+ * beside an AI insight marker (SC-LAND-7). Under
  * prefers-reduced-motion the bars render statically (transforms disabled by
- * MotionConfig); the opacity pulse is intentionally kept.
+ * MotionConfig).
  */
 export function InsightsPreview() {
   return (
-    <div data-testid="preview-insights" className="flex items-center gap-3 sm:gap-5">
+    <div data-testid="preview-insights" className="flex flex-col items-center gap-3 sm:flex-row sm:gap-5">
       <motion.svg
         viewBox="0 0 300 150"
         className="w-full h-36 sm:h-44"
@@ -32,7 +32,7 @@ export function InsightsPreview() {
         role="img"
         aria-label="Estadísticas animadas"
       >
-        <line x1="10" y1="130" x2="290" y2="130" stroke="rgba(255,255,255,0.4)" strokeWidth="1.5" />
+        <line x1="10" y1="130" x2="290" y2="130" stroke="rgba(242,244,236,0.35)" strokeWidth="1.5" />
         {HEIGHTS.map((height, index) => (
           <motion.rect
             key={index}
@@ -43,24 +43,22 @@ export function InsightsPreview() {
             width="18"
             height={height}
             rx="3"
-            fill={index % 2 === 0 ? '#5dc280' : '#2e8b57'}
+            fill={index % 2 === 0 ? '#E9B949' : '#F2F4EC'}
             style={{ transformBox: 'fill-box', transformOrigin: 'bottom' }}
           />
         ))}
       </motion.svg>
 
       <motion.div
-        className="shrink-0 w-24 h-20 rounded-xl bg-gradient-to-br from-green-600 to-green-700 shadow-lg flex flex-col items-center justify-center gap-2"
-        animate={{ opacity: [0.3, 1, 0.3] }}
-        transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+        className="shrink-0 w-24 h-20 rounded-xl bg-gradient-to-br from-moss-600 to-moss-950 shadow-lg flex flex-col items-center justify-center gap-2"
         role="img"
         aria-label="Análisis con IA"
       >
-        <Sparkles className="w-5 h-5 text-white" aria-hidden="true" />
+        <Sparkles className="w-5 h-5 text-amber" aria-hidden="true" />
         <span className="flex gap-1" aria-hidden="true">
-          <span className="w-1.5 h-1.5 rounded-full bg-white/80" />
-          <span className="w-1.5 h-1.5 rounded-full bg-white/80" />
-          <span className="w-1.5 h-1.5 rounded-full bg-white/80" />
+          <span className="w-1.5 h-1.5 rounded-full bg-chalk/60" />
+          <span className="w-1.5 h-1.5 rounded-full bg-chalk/60" />
+          <span className="w-1.5 h-1.5 rounded-full bg-chalk/60" />
         </span>
       </motion.div>
     </div>

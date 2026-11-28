@@ -1,127 +1,274 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Shield } from 'lucide-react';
-import { useAuth } from '../hooks/useAuth';
+import { useCallback, useEffect, useState } from 'react';
+import type { AccountPlanUsage } from '@futbolapp/contracts';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRight, Plus, Shield, CalendarDays, Dumbbell, ClipboardList } from 'lucide-react';
 import { AppLayout } from '../components/layout/AppLayout';
-import { LoadingSpinner } from '../components/common/LoadingSpinner';
-import { EmptyState } from '../components/common/EmptyState';
 import { TeamCard } from '../components/teams/TeamCard';
 import { TeamForm } from '../components/teams/TeamForm';
+import { AccountPlanCard } from '../components/teams/AccountPlanCard';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { useTeamStore } from '../store/teamStore';
-import { Team } from '../types';
+import { useAuth } from '../hooks/useAuth';
+import { Team, FixtureEntry, TrainingSession, Formation } from '../types';
+import api, { errorMessage } from '../services/api';
+import { calendarDate, today } from '../utils/dates';
 
+export interface Overview {
+  teams: Team[];
+  fixtures: (FixtureEntry & { team: { name: string } })[];
+  sessions: (TrainingSession & { team?: { name: string } | null })[];
+  drafts: (Formation & { team: { name: string } })[];
+}
 export function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { teams, isLoading, error, fetchTeams, createTeam, updateTeam, deleteTeam } = useTeamStore();
-
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingTeam, setEditingTeam] = useState<Team | null>(null);
-  const [deletingTeam, setDeletingTeam] = useState<Team | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  useEffect(() => {
-    fetchTeams();
-  }, [fetchTeams]);
-
-  const handleCreate = async (name: string) => {
-    await createTeam(name);
-  };
-
-  const handleEdit = async (name: string) => {
-    if (editingTeam) {
-      await updateTeam(editingTeam.id, name);
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!deletingTeam) return;
-    setIsDeleting(true);
+  const { teams, isLoading, error, fetchTeams, createTeam, updateTeam, deleteTeam } =
+    useTeamStore();
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [overviewError, setOverviewError] = useState('');
+  const [form, setForm] = useState(false);
+  const [editing, setEditing] = useState<Team | null>(null);
+  const [deleting, setDeleting] = useState<Team | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [planUsage, setPlanUsage] = useState<AccountPlanUsage | null>(null);
+  const [planError, setPlanError] = useState(false);
+  const refreshPlan = useCallback(async () => {
     try {
-      await deleteTeam(deletingTeam.id);
-      setDeletingTeam(null);
-    } finally {
-      setIsDeleting(false);
+      const { data } = await api.get<AccountPlanUsage>('/auth/plan');
+      setPlanUsage(data);
+      setPlanError(false);
+    } catch {
+      setPlanUsage(null);
+      setPlanError(true);
     }
-  };
-
+  }, []);
+  useEffect(() => {
+    void refreshPlan();
+  }, [refreshPlan]);
+  useEffect(() => {
+    void fetchTeams();
+    api
+      .get<Overview>('/workspace/overview', { params: { from: today() } })
+      .then((r) => setOverview(r.data))
+      .catch((e) => setOverviewError(errorMessage(e)));
+  }, [fetchTeams]);
+  const nextMatch = overview?.fixtures
+    .filter(
+      (f) =>
+        f.scoreHome == null && f.scoreAway == null && (!f.date || f.date.slice(0, 10) >= today()),
+    )
+    .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'))[0];
+  const nextTraining = overview?.sessions.find((s) => s.date.slice(0, 10) >= today());
   return (
     <AppLayout>
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full bg-green-100 text-green-700 flex items-center justify-center shrink-0">
-            <Shield className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-gray-800">
-              Bienvenido, {user?.name || 'Invitado'}
-            </h2>
-            <p className="text-gray-500 mt-1">Gestioná tus equipos y formaciones</p>
-          </div>
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">LA SEMANA SE PREPARA ACÁ</p>
+          <h1>Tu mesa de trabajo.</h1>
+          <p>Buen día, {user?.name?.split(' ')[0] || 'profe'}. Dale forma a lo que viene.</p>
         </div>
         <button
-          onClick={() => setIsFormOpen(true)}
-          className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-lg transition-colors font-medium"
+          className="button-primary"
+          disabled={!!planUsage && planUsage.teamsUsed >= planUsage.teamLimit}
+          onClick={() => {
+            setEditing(null);
+            setForm(true);
+          }}
         >
-          <Plus className="w-5 h-5" />
-          Nuevo equipo
+          <Plus size={18} />
+          Crear equipo
         </button>
       </div>
-
-      {error && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
-          {error}
+      {planUsage && <AccountPlanCard usage={planUsage} />}
+      {planError && (
+        <p className="mb-4 text-sm text-slate-600">
+          No pudimos consultar tu cupo.{' '}
+          <button className="text-link" onClick={() => void refreshPlan()}>
+            Volver a consultar
+          </button>
+        </p>
+      )}
+      {(error || overviewError) && (
+        <div className="notice-error" role="alert">
+          {error || overviewError}
+          <button onClick={() => window.location.reload()}>Volver a intentar</button>
         </div>
       )}
-
-      {isLoading ? (
-        <div className="flex justify-center py-20">
-          <LoadingSpinner size="lg" />
+      <section className="dashboard-matchday">
+        <div className="matchday-main">
+          <p className="eyebrow">PRÓXIMO COMPROMISO</p>
+          {nextMatch ? (
+            <>
+              <span className="matchday-date">
+                <CalendarDays size={16} />
+                {calendarDate(nextMatch.date)} ·{' '}
+                {nextMatch.location === 'VISITANTE'
+                  ? 'Visitante'
+                  : nextMatch.location === 'NEUTRAL'
+                    ? 'Cancha neutral'
+                    : 'Local'}
+              </span>
+              <h2>
+                {nextMatch.team.name}
+                <span>vs.</span>
+                {nextMatch.opponent}
+              </h2>
+              <Link
+                className="button-light"
+                to={`/teams/${nextMatch.teamId}/formations/new?fixture=${nextMatch.id}`}
+              >
+                Preparar formación
+                <ArrowRight size={17} />
+              </Link>
+            </>
+          ) : (
+            <>
+              <h2>
+                La próxima idea
+                <br />
+                empieza en tu equipo.
+              </h2>
+              <p>Cargá un fixture o prepará una formación independiente.</p>
+              <a className="button-light" href="#teams">
+                Ver mis equipos
+                <ArrowRight size={17} />
+              </a>
+            </>
+          )}
         </div>
-      ) : teams.length === 0 ? (
-        <EmptyState
-          icon={<Shield className="w-9 h-9" />}
-          title="Todavía no tenés equipos"
-          message="Creá tu primer equipo para empezar a gestionar jugadores y formaciones."
-        />
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {teams.map((team) => (
-            <TeamCard
-              key={team.id}
-              team={team}
-              onEdit={(t) => {
-                setEditingTeam(t);
-                setIsFormOpen(true);
-              }}
-              onDelete={(t) => setDeletingTeam(t)}
-              onClick={(t) => navigate(`/teams/${t.id}`)}
-            />
-          ))}
+        <div className="matchday-side">
+          <div className="matchday-icon">
+            <Dumbbell size={27} />
+          </div>
+          <p className="eyebrow">PRÓXIMA PRÁCTICA</p>
+          <h3>{nextTraining?.name || 'Un entrenamiento con intención.'}</h3>
+          <p>
+            {nextTraining
+              ? `${calendarDate(nextTraining.date)}${nextTraining.team ? ` · ${nextTraining.team.name}` : ''}`
+              : 'Diseñá los ejercicios y organizá cada etapa de tu sesión.'}
+          </p>
+          <Link
+            to={nextTraining ? `/entrenamientos/${nextTraining.id}` : '/entrenamientos'}
+            className="text-link"
+          >
+            {nextTraining ? 'Abrir planificación' : 'Planificar entrenamiento'}
+            <ArrowRight size={17} />
+          </Link>
         </div>
-      )}
-
-      {/* Create/Edit Form */}
+      </section>
+      <div className="dashboard-grid">
+        <section id="teams">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">EL PUNTO DE PARTIDA</p>
+              <h2>
+                Mis equipos <span className="count-badge">{teams.length}</span>
+              </h2>
+            </div>
+            <Shield size={21} />
+          </div>
+          {isLoading ? (
+            <LoadingSpinner />
+          ) : teams.length ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {teams.map((team) => (
+                <TeamCard
+                  key={team.id}
+                  team={team}
+                  onClick={(t) => navigate(`/teams/${t.id}`)}
+                  onEdit={(t) => {
+                    setEditing(t);
+                    setForm(true);
+                  }}
+                  onDelete={setDeleting}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="workspace-empty">
+              <Shield size={38} />
+              <h3>Tu primer equipo, tu primera idea.</h3>
+              <p>Agregá un nombre, cargá el plantel y empezá a preparar la cancha.</p>
+              <button className="button-primary" onClick={() => setForm(true)}>
+                <Plus size={17} />
+                Crear mi equipo
+              </button>
+            </div>
+          )}
+        </section>
+        <aside>
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">PARA RETOMAR</p>
+              <h2>En preparación</h2>
+            </div>
+            <ClipboardList size={21} />
+          </div>
+          <div className="panel p-5">
+            {overview?.drafts.length ? (
+              overview.drafts.map((draft) => (
+                <Link
+                  className="draft-row"
+                  key={draft.id}
+                  to={`/teams/${draft.teamId}/formations/edit/${draft.id}`}
+                >
+                  <span>
+                    <small>{draft.team.name}</small>
+                    <strong>{draft.name}</strong>
+                  </span>
+                  <ArrowRight size={17} />
+                </Link>
+              ))
+            ) : (
+              <p className="text-sm text-slate-500 leading-relaxed">
+                Tus formaciones en borrador aparecen acá. Podés guardar una idea aunque todavía te
+                falten jugadores.
+              </p>
+            )}
+            <Link to="/calendario" className="text-link mt-5">
+              Abrir agenda
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+        </aside>
+      </div>
       <TeamForm
-        isOpen={isFormOpen}
+        isOpen={form}
         onClose={() => {
-          setIsFormOpen(false);
-          setEditingTeam(null);
+          setForm(false);
+          setEditing(null);
         }}
-        onSubmit={editingTeam ? handleEdit : handleCreate}
-        initialName={editingTeam?.name}
-        title={editingTeam ? 'Editar equipo' : 'Nuevo equipo'}
+        initialName={editing?.name}
+        title={editing ? 'Editar equipo' : 'Crear equipo'}
+        onSubmit={async (name) => {
+          if (editing) await updateTeam(editing.id, name);
+          else {
+            try {
+              await createTeam(name);
+            } finally {
+              void refreshPlan();
+            }
+          }
+        }}
       />
-
-      {/* Delete Confirmation */}
       <ConfirmDialog
-        isOpen={!!deletingTeam}
-        onClose={() => setDeletingTeam(null)}
-        onConfirm={handleDelete}
+        isOpen={!!deleting}
+        onClose={() => setDeleting(null)}
         title="Eliminar equipo"
-        message={`¿Estás seguro de que querés eliminar "${deletingTeam?.name}"? Se eliminarán todos los jugadores y formaciones asociados. Esta acción no se puede deshacer.`}
-        isLoading={isDeleting}
+        message={`Se eliminará ${deleting?.name} y su información. Esta acción no se puede deshacer.`}
+        isLoading={busy}
+        onConfirm={async () => {
+          if (!deleting) return;
+          setBusy(true);
+          try {
+            await deleteTeam(deleting.id);
+            void refreshPlan();
+            setDeleting(null);
+          } finally {
+            setBusy(false);
+          }
+        }}
       />
     </AppLayout>
   );

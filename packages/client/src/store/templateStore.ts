@@ -1,3 +1,4 @@
+let fetchVersion = 0;
 import { create } from 'zustand';
 import api from '../services/api';
 import { ExerciseTemplate, FieldDiagram } from '../types';
@@ -17,11 +18,14 @@ export const useTemplateStore = create<TemplateState>((set) => ({
   error: null,
 
   fetchTemplates: async () => {
-    set({ isLoading: true, error: null });
+    const version = ++fetchVersion;
+    set({ isLoading: true, error: null, templates: [] });
     try {
       const response = await api.get<ExerciseTemplate[]>('/exercise-templates');
+      if (version !== fetchVersion) return;
       set({ templates: response.data, isLoading: false });
     } catch {
+      if (version !== fetchVersion) return;
       set({ error: 'Error al cargar plantillas', isLoading: false });
     }
   },
@@ -37,3 +41,8 @@ export const useTemplateStore = create<TemplateState>((set) => ({
     set((state) => ({ templates: state.templates.filter((t) => t.id !== id) }));
   },
 }));
+
+window.addEventListener('futbolapp:logout', () => {
+  fetchVersion++;
+  useTemplateStore.setState(useTemplateStore.getInitialState(), true);
+});

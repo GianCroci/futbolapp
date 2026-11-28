@@ -21,7 +21,12 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     const positionParam = req.query.position as string | undefined;
     const positions = positionParam ? positionParam.split(',').map((p) => p.trim()) : undefined;
 
-    const players = await listPlayers(teamId, authReq.user!.userId, positions);
+    const players = await listPlayers(
+      teamId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+      positions,
+      req.query.archived === 'true',
+    );
     if (players === null) {
       res.status(404).json({ error: 'Equipo no encontrado' });
       return;
@@ -40,7 +45,7 @@ router.get('/:playerId', async (req: Request, res: Response, next: NextFunction)
     const teamId = req.params.teamId as string;
     const playerId = req.params.playerId as string;
 
-    const player = await getPlayer(teamId, playerId, authReq.user!.userId);
+    const player = await getPlayer(teamId, playerId, authReq.teamOwnerId ?? authReq.user!.userId);
     if (!player) {
       res.status(404).json({ error: 'Jugador no encontrado' });
       return;
@@ -79,7 +84,7 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
       }
     }
 
-    const player = await createPlayer(teamId, authReq.user!.userId, {
+    const player = await createPlayer(teamId, authReq.teamOwnerId ?? authReq.user!.userId, {
       name: name.trim(),
       position,
       dorsal: dorsal ? Number(dorsal) : null,
@@ -93,7 +98,12 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
     res.status(201).json(player);
   } catch (error: unknown) {
     // Prisma unique constraint violation (dorsal duplicado)
-    if (error && typeof error === 'object' && 'code' in error && (error as { code: string }).code === 'P2002') {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      (error as { code: string }).code === 'P2002'
+    ) {
       res.status(409).json({ error: 'Ya existe un jugador con ese dorsal en este equipo' });
       return;
     }
@@ -128,15 +138,20 @@ router.put('/:playerId', async (req: Request, res: Response, next: NextFunction)
     }
 
     if (dorsal !== undefined) {
-      const numDorsal = Number(dorsal);
-      if (!Number.isInteger(numDorsal) || numDorsal < 1 || numDorsal > 99) {
+      const numDorsal = dorsal === null ? null : Number(dorsal);
+      if (numDorsal !== null && (!Number.isInteger(numDorsal) || numDorsal < 1 || numDorsal > 99)) {
         res.status(400).json({ error: 'El dorsal debe ser un número entre 1 y 99' });
         return;
       }
       updateData.dorsal = numDorsal;
     }
 
-    const player = await updatePlayer(teamId, playerId, authReq.user!.userId, updateData);
+    const player = await updatePlayer(
+      teamId,
+      playerId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+      updateData,
+    );
     if (!player) {
       res.status(404).json({ error: 'Jugador no encontrado' });
       return;
@@ -144,7 +159,12 @@ router.put('/:playerId', async (req: Request, res: Response, next: NextFunction)
 
     res.json(player);
   } catch (error: unknown) {
-    if (error && typeof error === 'object' && 'code' in error && (error as { code: string }).code === 'P2002') {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      (error as { code: string }).code === 'P2002'
+    ) {
       res.status(409).json({ error: 'Ya existe un jugador con ese dorsal en este equipo' });
       return;
     }
@@ -159,7 +179,11 @@ router.delete('/:playerId', async (req: Request, res: Response, next: NextFuncti
     const teamId = req.params.teamId as string;
     const playerId = req.params.playerId as string;
 
-    const deleted = await deletePlayer(teamId, playerId, authReq.user!.userId);
+    const deleted = await deletePlayer(
+      teamId,
+      playerId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (!deleted) {
       res.status(404).json({ error: 'Jugador no encontrado' });
       return;

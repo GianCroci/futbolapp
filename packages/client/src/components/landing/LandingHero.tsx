@@ -1,72 +1,37 @@
-import { ChevronDown, Goal } from 'lucide-react';
-import { motion, type Variants } from 'motion/react';
+import { ArrowDown, Goal } from 'lucide-react';
 import { LandingCTAButton } from './LandingCTAButton';
+import { WorkspacePreview } from './WorkspacePreview';
 import { landingCopy } from './landingCopy';
 
-const container: Variants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.12 } },
-};
-
-const item: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { type: 'spring', stiffness: 120, damping: 20 },
-  },
-};
-
-/**
- * Landing hero: Goal logo + brand wordmark, the value proposition headline,
- * subtitle, primary Google CTA and an animated entrance (staggered spring).
- * Paints instantly — no auth gate here (SC-LAND-1).
- */
 export function LandingHero() {
   return (
-    <header className="relative min-h-screen bg-gradient-to-br from-green-700 via-green-800 to-green-950 text-white flex flex-col items-center justify-center px-4 py-20 text-center overflow-hidden">
-      <motion.div
-        variants={container}
-        initial="hidden"
-        animate="visible"
-        className="max-w-4xl"
-      >
-        <motion.div variants={item} className="flex items-center justify-center gap-3 mb-8">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-green-500 to-green-600 flex items-center justify-center shadow-lg ring-4 ring-white/10">
-            <Goal className="w-9 h-9" aria-hidden="true" />
-          </div>
-          <span className="text-2xl font-extrabold tracking-tight">
+    <header className="bg-moss-900 text-chalk">
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+        <nav aria-label={landingCopy.navigation.label} className="flex min-h-20 items-center justify-between gap-4 border-b border-chalk/15">
+          <a href="#" className="flex items-center gap-2 font-display text-lg focus-visible:outline-2 focus-visible:outline-amber">
+            <Goal className="h-7 w-7 text-amber" aria-hidden="true" />
             {landingCopy.brand}
-          </span>
-        </motion.div>
-
-        <motion.h1
-          variants={item}
-          className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight"
-        >
-          {landingCopy.hero.title}
-        </motion.h1>
-
-        <motion.p
-          variants={item}
-          className="mt-6 text-lg sm:text-xl text-green-100/90 max-w-2xl mx-auto"
-        >
-          {landingCopy.hero.subtitle}
-        </motion.p>
-
-        <motion.div variants={item} className="mt-10">
-          <LandingCTAButton variant="dark" />
-        </motion.div>
-      </motion.div>
-
-      <motion.div
-        aria-hidden="true"
-        className="absolute bottom-6"
-        animate={{ y: [0, 8, 0] }}
-        transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-      >
-        <ChevronDown className="w-8 h-8 text-green-200/70" />
-      </motion.div>
+          </a>
+          <a href="#primeros-pasos" className="py-3 text-sm text-chalk underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-amber">
+            {landingCopy.navigation.start}
+          </a>
+        </nav>
+        <div className="grid items-center gap-12 py-14 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
+          <div>
+            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.18em] text-sage">{landingCopy.hero.kicker}</p>
+            <h1 className="max-w-xl font-display text-[2.75rem] leading-[1.06] tracking-tight sm:text-6xl">
+              {landingCopy.hero.title} <span className="text-amber">{landingCopy.hero.emphasis}</span>
+            </h1>
+            <p className="mt-6 max-w-lg text-base leading-relaxed text-chalk/80 sm:text-lg">{landingCopy.hero.subtitle}</p>
+            <div className="mt-8"><LandingCTAButton variant="dark" /></div>
+            <p className="mt-3 text-sm text-sage">{landingCopy.hero.note}</p>
+            <a href="#equipo-y-formaciones" className="mt-8 inline-flex min-h-11 items-center gap-2 text-sm text-chalk underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-amber">
+              {landingCopy.hero.explore}<ArrowDown className="h-4 w-4" aria-hidden="true" />
+            </a>
+          </div>
+          <WorkspacePreview />
+        </div>
+      </div>
     </header>
   );
 }

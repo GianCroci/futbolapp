@@ -12,16 +12,13 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading, error } = useAuth();
   const accessToken = useAuthStore((s) => s.accessToken);
 
+  if (error) return <AuthErrorState />;
   if (isLoading || (isAuthenticated && !accessToken)) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <LoadingSpinner size="lg" />
       </div>
     );
-  }
-
-  if (error) {
-    return <AuthErrorState />;
   }
 
   if (!isAuthenticated) {

@@ -1,12 +1,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { requireAuth, AuthRequest } from '../middleware/auth';
 import { MatchEventType } from '@prisma/client';
-import {
-  createEvent,
-  listEvents,
-  deleteEvent,
-  updateEvent,
-} from '../services/matchEvent.service';
+import { createEvent, listEvents, deleteEvent, updateEvent } from '../services/matchEvent.service';
 import { getFormation } from '../services/formation.service';
 
 const router = Router({ mergeParams: true });
@@ -34,21 +29,30 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
 
     if (minute !== null && minute !== undefined) {
       const numMinute = Number(minute);
-      if (!Number.isInteger(numMinute) || numMinute < 0 || numMinute > 120) {
-        res.status(400).json({ error: 'minute must be an integer between 0 and 120' });
+      if (!Number.isInteger(numMinute) || numMinute < 0 || numMinute > 150) {
+        res.status(400).json({ error: 'El minuto debe ser un entero entre 0 y 150' });
         return;
       }
     }
 
     // Verify formation belongs to user's team
     const teamId = req.params.teamId as string;
-    const formation = await getFormation(teamId, formationId, authReq.user!.userId);
+    const formation = await getFormation(
+      teamId,
+      formationId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (!formation) {
       res.status(404).json({ error: 'Formación no encontrada' });
       return;
     }
 
-    const event = await createEvent(formationId, playerId, eventType, minute ? Number(minute) : null);
+    const event = await createEvent(
+      formationId,
+      playerId,
+      eventType,
+      minute == null ? null : Number(minute),
+    );
     res.status(201).json(event);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
@@ -72,7 +76,11 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     const teamId = req.params.teamId as string;
 
     // Verify formation belongs to user's team
-    const formation = await getFormation(teamId, formationId, authReq.user!.userId);
+    const formation = await getFormation(
+      teamId,
+      formationId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (!formation) {
       res.status(404).json({ error: 'Formación no encontrada' });
       return;
@@ -95,7 +103,11 @@ router.put('/:eventId', async (req: Request, res: Response, next: NextFunction) 
     const { minute, eventType } = req.body;
 
     // Verify formation belongs to user's team
-    const formation = await getFormation(teamId, formationId, authReq.user!.userId);
+    const formation = await getFormation(
+      teamId,
+      formationId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (!formation) {
       res.status(404).json({ error: 'Formación no encontrada' });
       return;
@@ -106,8 +118,8 @@ router.put('/:eventId', async (req: Request, res: Response, next: NextFunction) 
     if (minute !== undefined) {
       if (minute !== null) {
         const numMinute = Number(minute);
-        if (!Number.isInteger(numMinute) || numMinute < 0 || numMinute > 120) {
-          res.status(400).json({ error: 'minute must be an integer between 0 and 120' });
+        if (!Number.isInteger(numMinute) || numMinute < 0 || numMinute > 150) {
+          res.status(400).json({ error: 'El minuto debe ser un entero entre 0 y 150' });
           return;
         }
         updateData.minute = numMinute;
@@ -126,7 +138,11 @@ router.put('/:eventId', async (req: Request, res: Response, next: NextFunction) 
       updateData.eventType = eventType;
     }
 
-    const event = await updateEvent(eventId, updateData);
+    const event = await updateEvent(formationId, eventId, updateData);
+    if (!event) {
+      res.status(404).json({ error: 'Evento no encontrado' });
+      return;
+    }
     res.json(event);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Unknown error';
@@ -147,7 +163,11 @@ router.delete('/:eventId', async (req: Request, res: Response, next: NextFunctio
     const teamId = req.params.teamId as string;
 
     // Verify formation belongs to user's team
-    const formation = await getFormation(teamId, formationId, authReq.user!.userId);
+    const formation = await getFormation(
+      teamId,
+      formationId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (!formation) {
       res.status(404).json({ error: 'Formación no encontrada' });
       return;

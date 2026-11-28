@@ -1,10 +1,10 @@
-import { PrismaClient } from '@prisma/client';
+import { participationMinutes } from '../utils/participation';
 import { getProvider, ConversationTurn } from '../config/llm';
 
-const prisma = new PrismaClient();
+import { prisma } from '../config/prisma';
 
 // Fixed system instruction (Spanish). The LLM narrates ONLY from the context
-// rendered below — it never sees raw rows, so it cannot fabricate (R2/R3).
+// rendered below — aggregations are deterministic; model wording still requires evaluation.
 const SYSTEM_PROMPT = `Eres un asistente de análisis futbolístico que responde consultas sobre un equipo usando ÚNICAMENTE la información del contexto proporcionado.
 
 Reglas:
@@ -136,26 +136,27 @@ function computeResult(scoreHome: number | null, scoreAway: number | null): Form
 
 /**
  * Deterministic aggregation over the team's formations + injuries (R2).
- * scoreHome is OUR goals, scoreAway the opponent's (R4, caveat rendered).
+ * Localía explícita para interpretar el marcador.
  * Mirrors stats.service minutes inference so numbers match the stats tab.
  */
 export async function buildTeamContext(teamId: string): Promise<TeamContext> {
-  const [team, formations, injuries] = await Promise.all([
+  const [team, formations, injuries, roster] = await Promise.all([
     prisma.team.findUnique({ where: { id: teamId }, select: { id: true, name: true } }),
     prisma.formation.findMany({
-      where: { teamId },
+      where: { teamId, status: 'PLAYED' },
       include: {
         players: { include: { player: true } },
         events: true,
         substitutions: true,
       },
-      orderBy: { date: 'asc' },
+      orderBy: { matchDate: 'desc' },
     }),
     prisma.injury.findMany({
       where: { teamId },
       include: { player: true },
       orderBy: { incidentDate: 'desc' },
     }),
+    prisma.player.findMany({ where: { teamId, archivedAt: null } }),
   ]);
 
   // playerId -> name, for events that reference players in the lineups
@@ -175,12 +176,30 @@ export async function buildTeamContext(teamId: string): Promise<TeamContext> {
   let formationsWithResult = 0;
 
   // Per-player career totals (stats.service pattern)
-  const totalsMap = new Map<
-    string,
-    PlayerTotals & { ratings: number[] }
-  >();
+  const totalsMap = new Map<string, PlayerTotals & { ratings: number[] }>();
+  for (const player of roster)
+    totalsMap.set(player.id, {
+      playerId: player.id,
+      playerName: player.name,
+      position: player.position,
+      dorsal: player.dorsal,
+      appearances: 0,
+      totalMinutes: 0,
+      goals: 0,
+      assists: 0,
+      yellowCards: 0,
+      redCards: 0,
+      avgRating: null,
+      ratings: [],
+    });
 
   for (const formation of formations) {
+    const participation = participationMinutes(
+      formation.players,
+      formation.substitutions,
+      formation.events,
+      formation.duration,
+    );
     // Substitution lookups for minutes inference
     const subbedOut = new Map<string, number>();
     const subbedIn = new Map<string, number>();
@@ -189,15 +208,17 @@ export async function buildTeamContext(teamId: string): Promise<TeamContext> {
       subbedIn.set(sub.playerInId, sub.minute);
     }
 
-    const result = computeResult(formation.scoreHome, formation.scoreAway);
+    const own = formation.location === 'VISITANTE' ? formation.scoreAway : formation.scoreHome;
+    const against = formation.location === 'VISITANTE' ? formation.scoreHome : formation.scoreAway;
+    const result = computeResult(own, against);
     if (result) {
       formationsWithResult++;
       if (result === 'W') wins++;
       else if (result === 'D') draws++;
       else losses++;
     }
-    if (formation.scoreHome !== null) goalsFor += formation.scoreHome;
-    if (formation.scoreAway !== null) goalsAgainst += formation.scoreAway;
+    if (own !== null) goalsFor += own;
+    if (against !== null) goalsAgainst += against;
 
     // Starting lineup grouped by classified slot (starters only)
     const lineups: LineupEntry[] = [];
@@ -207,10 +228,10 @@ export async function buildTeamContext(teamId: string): Promise<TeamContext> {
       if (!slotOrder.has(fp.slotPosition)) slotOrder.set(fp.slotPosition, slotOrder.size);
     }
     const sortedStarters = [...starters].sort(
-      (a, b) => (slotOrder.get(a.slotPosition) ?? 0) - (slotOrder.get(b.slotPosition) ?? 0)
+      (a, b) => (slotOrder.get(a.slotPosition) ?? 0) - (slotOrder.get(b.slotPosition) ?? 0),
     );
     for (const fp of sortedStarters) {
-      const minutes = subbedOut.get(fp.playerId) ?? 90; // starter: subOutMinute ?? 90
+      const minutes = participation.get(fp.playerId) ?? 0; // starter: subOutMinute ?? 90
       lineups.push({
         slot: classifySlot(fp.slotPosition, fp.player.position),
         playerId: fp.playerId,
@@ -223,7 +244,12 @@ export async function buildTeamContext(teamId: string): Promise<TeamContext> {
     // Per-formation events (GOAL/ASSIST/cards only; SUB_IN/SUB_OUT not counted)
     const events: FormationSummary['events'] = [];
     for (const event of formation.events) {
-      if (event.eventType === 'GOAL' || event.eventType === 'ASSIST' || event.eventType === 'YELLOW_CARD' || event.eventType === 'RED_CARD') {
+      if (
+        event.eventType === 'GOAL' ||
+        event.eventType === 'ASSIST' ||
+        event.eventType === 'YELLOW_CARD' ||
+        event.eventType === 'RED_CARD'
+      ) {
         events.push({
           playerId: event.playerId,
           playerName: playerNameMap.get(event.playerId) ?? 'Jugador',
@@ -236,7 +262,7 @@ export async function buildTeamContext(teamId: string): Promise<TeamContext> {
     formationSummaries.push({
       formationId: formation.id,
       name: formation.name,
-      date: formation.date,
+      date: formation.matchDate ?? formation.date,
       opponent: formation.opponent,
       formationType: formation.formationType,
       result,
@@ -263,15 +289,7 @@ export async function buildTeamContext(teamId: string): Promise<TeamContext> {
         ratings: [] as number[],
       };
 
-      let minutes = 0;
-      if (!fp.isSubstitute) {
-        minutes = subbedOut.get(fp.playerId) ?? 90;
-      } else {
-        const subInMinute = subbedIn.get(fp.playerId);
-        if (subInMinute !== undefined) {
-          minutes = 90 - subInMinute;
-        }
-      }
+      const minutes = participation.get(fp.playerId) ?? 0;
 
       if (minutes > 0) {
         existing.appearances++;
@@ -325,10 +343,10 @@ export async function buildTeamContext(teamId: string): Promise<TeamContext> {
   const injuryInfos: InjuryInfo[] = injuries.map((injury) => ({
     playerId: injury.playerId,
     playerName: injury.player.name,
-    injuryType: injury.injuryType,
+    injuryType: 'No disponible',
     incidentDate: injury.incidentDate,
     recoveryDate: injury.recoveryDate,
-    active: injury.recoveryDate === null,
+    active: injury.recoveryDate === null || injury.recoveryDate > new Date(),
   }));
 
   return {
@@ -364,26 +382,30 @@ export function renderTeamContext(ctx: TeamContext): string {
   const lines: string[] = [];
 
   lines.push(`# Equipo: ${ctx.teamName}`);
-  lines.push(`Formaciones totales: ${ctx.formationsTotal} | Con resultado: ${ctx.formationsWithResult}`);
+  lines.push(
+    `Formaciones totales: ${ctx.formationsTotal} | Con resultado: ${ctx.formationsWithResult}`,
+  );
   if (ctx.formationsWithResult > 0) {
     lines.push(
-      `Victorias: ${ctx.wins} | Empates: ${ctx.draws} | Derrotas: ${ctx.losses} | Goles a favor: ${ctx.goalsFor} | Goles en contra: ${ctx.goalsAgainst}`
+      `Victorias: ${ctx.wins} | Empates: ${ctx.draws} | Derrotas: ${ctx.losses} | Goles a favor: ${ctx.goalsFor} | Goles en contra: ${ctx.goalsAgainst}`,
     );
     lines.push(
-      'Nota: los resultados se computan tomando al equipo como local (scoreHome); el esquema no registra localía.'
+      'Los resultados respetan la localía de cada formación. Solo se incluyen partidos marcados como jugados.',
     );
   }
 
   if (ctx.formationsTotal === 0 && ctx.playerTotals.length === 0 && ctx.injuries.length === 0) {
     lines.push('');
-    lines.push('El equipo no tiene datos cargados (sin formaciones, jugadores ni lesiones registradas).');
+    lines.push(
+      'El equipo no tiene datos cargados (sin formaciones, jugadores ni lesiones registradas).',
+    );
     return lines.join('\n');
   }
 
   const renderedFormations = ctx.formations.slice(0, MAX_FORMATIONS_RENDERED);
   lines.push('');
   lines.push(
-    `## Formaciones (${renderedFormations.length} de ${ctx.formationsTotal}${ctx.formationsTotal > MAX_FORMATIONS_RENDERED ? `; solo se muestran las primeras ${MAX_FORMATIONS_RENDERED}` : ''})`
+    `## Formaciones (${renderedFormations.length} de ${ctx.formationsTotal}${ctx.formationsTotal > MAX_FORMATIONS_RENDERED ? `; solo se muestran las primeras ${MAX_FORMATIONS_RENDERED}` : ''})`,
   );
 
   for (const formation of renderedFormations) {
@@ -393,7 +415,7 @@ export function renderTeamContext(ctx: TeamContext): string {
       ? `${RESULT_LABEL[formation.result]}${formation.scoreHome !== null && formation.scoreAway !== null ? ` ${formation.scoreHome}-${formation.scoreAway}` : ''}`
       : 'Sin resultado';
     lines.push(
-      `### ${formation.name} (${formatDate(formation.date)}) — rival: ${opponent} — ${resultText}`
+      `### ${formation.name} (${formatDate(formation.date)}) — rival: ${opponent} — ${resultText}`,
     );
 
     if (formation.lineups.length === 0) {
@@ -417,8 +439,11 @@ export function renderTeamContext(ctx: TeamContext): string {
     if (formation.events.length > 0) {
       lines.push(
         `Eventos: ${formation.events
-          .map((event) => `${event.playerName} (${event.type.toLowerCase()})${event.minute !== null ? ` ${event.minute}'` : ''}`)
-          .join(', ')}`
+          .map(
+            (event) =>
+              `${event.playerName} (${event.type.toLowerCase()})${event.minute !== null ? ` ${event.minute}'` : ''}`,
+          )
+          .join(', ')}`,
       );
     }
   }
@@ -431,7 +456,7 @@ export function renderTeamContext(ctx: TeamContext): string {
     for (const player of ctx.playerTotals) {
       const ratingText = player.avgRating !== null ? `, rating ${player.avgRating}` : '';
       lines.push(
-        `- ${player.playerName} (${player.position}): ${player.appearances} partidos, ${player.totalMinutes} min, ${player.goals} goles, ${player.assists} asistencias, ${player.yellowCards} amarillas, ${player.redCards} rojas${ratingText}`
+        `- ${player.playerName} (${player.position}): ${player.appearances} partidos, ${player.totalMinutes} min, ${player.goals} goles, ${player.assists} asistencias, ${player.yellowCards} amarillas, ${player.redCards} rojas${ratingText}`,
       );
     }
   }
@@ -444,7 +469,7 @@ export function renderTeamContext(ctx: TeamContext): string {
         ? 'activa'
         : `recuperado el ${formatDate(injury.recoveryDate as Date)}`;
       lines.push(
-        `- ${injury.playerName}: ${injury.injuryType} (${status}), desde ${formatDate(injury.incidentDate)}`
+        `- ${injury.playerName}: ${injury.injuryType} (${status}), desde ${formatDate(injury.incidentDate)}`,
       );
     }
   }
@@ -454,7 +479,7 @@ export function renderTeamContext(ctx: TeamContext): string {
 
 /**
  * Answer a question about a team. The LLM narrates ONLY from the rendered
- * context built by buildTeamContext — zero fabrication by construction (R2).
+ * context built by buildTeamContext — deterministic source data.
  * `history` (optional) carries prior turns for coherence only; the system
  * prompt forces all figures to come from the current context block.
  * Throws LLMConfigError (503) before any LLM call when no key is configured (R5).
@@ -462,7 +487,7 @@ export function renderTeamContext(ctx: TeamContext): string {
 export async function answerQuestion(
   teamId: string,
   question: string,
-  history?: ConversationTurn[]
+  history?: ConversationTurn[],
 ): Promise<string> {
   const provider = getProvider();
   const context = await buildTeamContext(teamId);

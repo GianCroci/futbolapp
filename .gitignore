@@ -2,7 +2,12 @@ node_modules/
 dist/
 .env
 *.log
-prisma/migrations/
 .DS_Store
 # Local AI runtime state
 .atl/
+
+*.tsbuildinfo
+playwright-report/
+test-results/
+artifacts/
+.vercel/

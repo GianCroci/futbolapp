@@ -1,10 +1,11 @@
-import { Pencil, Trash2, Users } from 'lucide-react';
+import { Pencil, Trash2, Users, Contact } from 'lucide-react';
 import { Player } from '../../types';
 
 interface PlayerTableProps {
   players: Player[];
   onEdit: (player: Player) => void;
   onDelete: (player: Player) => void;
+  onProfile?: (player: Player) => void;
 }
 
 const POSITION_LABELS: Record<string, string> = {
@@ -21,7 +22,7 @@ const POSITION_LABELS: Record<string, string> = {
   DELANTERO_PUNTA: 'Delantero Punta',
 };
 
-export function PlayerTable({ players, onEdit, onDelete }: PlayerTableProps) {
+export function PlayerTable({ players, onEdit, onDelete, onProfile }: PlayerTableProps) {
   if (players.length === 0) {
     return (
       <div className="text-center py-12">
@@ -53,7 +54,20 @@ export function PlayerTable({ players, onEdit, onDelete }: PlayerTableProps) {
                   {player.dorsal ?? '—'}
                 </span>
               </td>
-              <td className="py-3 px-4 font-medium text-gray-800">{player.name}</td>
+              <td className="py-3 px-4 font-medium text-gray-800">
+                <button className="text-left hover:underline" onClick={() => onProfile?.(player)}>
+                  {player.name}
+                </button>
+                {player.availability && player.availability !== 'AVAILABLE' && (
+                  <span className="block text-[10px] text-amber-700 mt-1">
+                    {player.availability === 'DOUBTFUL'
+                      ? 'En duda'
+                      : player.availability === 'SUSPENDED'
+                        ? 'Suspendido'
+                        : 'No disponible'}
+                  </span>
+                )}
+              </td>
               <td className="py-3 px-4">
                 <span className="inline-block px-2.5 py-1 bg-gray-100 text-gray-600 text-sm rounded-full">
                   {POSITION_LABELS[player.position] || player.position}
@@ -61,6 +75,15 @@ export function PlayerTable({ players, onEdit, onDelete }: PlayerTableProps) {
               </td>
               <td className="py-3 px-4 text-right">
                 <div className="flex justify-end gap-1">
+                  {onProfile && (
+                    <button
+                      className="icon-button"
+                      onClick={() => onProfile(player)}
+                      aria-label={`Ficha de ${player.name}`}
+                    >
+                      <Contact size={16} />
+                    </button>
+                  )}
                   <button
                     onClick={() => onEdit(player)}
                     className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors"

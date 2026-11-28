@@ -26,13 +26,21 @@ export const useAuthStore = create<AuthState>()(
       setLoading: (loading) => set({ isLoading: loading }),
       setError: (error) => set({ error }),
       logout: () => {
-        localStorage.removeItem('auth_access_token');
-        set({ user: null, accessToken: null, error: null });
+        try {
+          localStorage.removeItem('auth_access_token');
+        } catch {
+          /* Logout also works with storage disabled. */
+        }
+        set({ user: null, accessToken: null, error: null, isLoading: false });
       },
     }),
     {
       name: 'futbolapp-auth',
-      partialize: (state) => ({ user: state.user }),
-    }
-  )
+      partialize: ({ user }) => ({
+        user: user
+          ? { id: user.id, name: user.name, email: user.email, picture: user.picture }
+          : null,
+      }),
+    },
+  ),
 );

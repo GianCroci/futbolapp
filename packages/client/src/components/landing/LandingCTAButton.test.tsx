@@ -5,7 +5,7 @@ import { useAuthStore } from '../../store/authStore';
 import { LandingCTAButton } from './LandingCTAButton';
 
 /**
- * SC-LAND-3 / SC-LAND-4: the Google CTA calls useAuth().login() (Auth0
+ * SC-LAND-3 / SC-LAND-4: the sign-in CTA calls useAuth().login() (Auth0
  * loginWithRedirect, no reload) and shows disabled+spinner while the redirect
  * is in flight, with an inline es-AR error on failure. Auth0 is mocked per the
  * pattern in discovery #156 so the button is driven by its inputs.
@@ -19,6 +19,8 @@ vi.mock('@auth0/auth0-react', () => ({
 // useAuth() syncs the Auth0 profile to the server in the background; stub the
 // API client so tests never issue a real network request.
 vi.mock('../../services/api', () => ({
+  setTokenProvider: vi.fn(),
+  errorMessage: () => "Error de conexión",
   default: {
     get: vi.fn().mockResolvedValue({
       data: { id: 'u1', email: 'ana@futbol.app', name: 'Ana', picture: null },
@@ -34,12 +36,12 @@ function mockAuth0State(overrides: Record<string, unknown> = {}) {
     user: null,
     loginWithRedirect: vi.fn(),
     logout: vi.fn(),
-    getIdTokenClaims: vi.fn(),
+    getAccessTokenSilently: vi.fn().mockResolvedValue('fake-access-token'),
     ...overrides,
   });
 }
 
-describe('LandingCTAButton (SC-LAND-3, SC-LAND-4: Google CTA login)', () => {
+describe('LandingCTAButton (SC-LAND-3, SC-LAND-4: sign-in CTA)', () => {
   beforeEach(() => {
     useAuthStore.setState({
       user: null,
@@ -54,7 +56,7 @@ describe('LandingCTAButton (SC-LAND-3, SC-LAND-4: Google CTA login)', () => {
     localStorage.clear();
   });
 
-  it('renders the Google CTA and calls login() on click (SC-LAND-3)', async () => {
+  it('renders the sign-in CTA and calls login() on click (SC-LAND-3)', async () => {
     const loginWithRedirect = vi.fn().mockResolvedValue(undefined);
     mockAuth0State({ loginWithRedirect });
     const user = userEvent.setup();
@@ -62,7 +64,7 @@ describe('LandingCTAButton (SC-LAND-3, SC-LAND-4: Google CTA login)', () => {
     render(<LandingCTAButton />);
 
     const button = screen.getByRole('button', {
-      name: /iniciar sesión con google/i,
+      name: /^iniciar sesión$/i,
     });
     await user.click(button);
 
@@ -83,7 +85,7 @@ describe('LandingCTAButton (SC-LAND-3, SC-LAND-4: Google CTA login)', () => {
     render(<LandingCTAButton />);
 
     const button = screen.getByRole('button', {
-      name: /iniciar sesión con google/i,
+      name: /^iniciar sesión$/i,
     });
     await user.click(button);
 
@@ -102,7 +104,7 @@ describe('LandingCTAButton (SC-LAND-3, SC-LAND-4: Google CTA login)', () => {
     render(<LandingCTAButton />);
 
     await user.click(
-      screen.getByRole('button', { name: /iniciar sesión con google/i }),
+      screen.getByRole('button', { name: /^iniciar sesión$/i }),
     );
 
     expect(

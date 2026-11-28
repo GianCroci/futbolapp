@@ -1,3 +1,4 @@
+let fetchVersion = 0;
 import { create } from 'zustand';
 import api from '../services/api';
 import { Injury, UpdateInjuryPayload } from '../types';
@@ -19,11 +20,14 @@ export const useInjuryStore = create<InjuryState>((set) => ({
   error: null,
 
   fetchInjuries: async (teamId: string) => {
-    set({ isLoading: true, error: null });
+    const version = ++fetchVersion;
+    set({ isLoading: true, error: null, injuries: [] });
     try {
       const response = await api.get<Injury[]>(`/teams/${teamId}/injuries`);
+      if (version !== fetchVersion) return;
       set({ injuries: response.data, isLoading: false });
     } catch {
+      if (version !== fetchVersion) return;
       set({ error: 'Error al cargar las lesiones', isLoading: false });
     }
   },
@@ -53,3 +57,8 @@ export const useInjuryStore = create<InjuryState>((set) => ({
     }));
   },
 }));
+
+window.addEventListener('futbolapp:logout', () => {
+  fetchVersion++;
+  useInjuryStore.setState(useInjuryStore.getInitialState(), true);
+});

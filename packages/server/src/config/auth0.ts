@@ -12,6 +12,7 @@ export const auth0Config = {
   domain: process.env.AUTH0_DOMAIN || '',
   audience: process.env.AUTH0_AUDIENCE || '',
   clientId: process.env.AUTH0_CLIENT_ID || '',
+  databaseConnection: process.env.AUTH0_DATABASE_CONNECTION ?? 'Username-Password-Authentication',
   clientSecret: process.env.AUTH0_CLIENT_SECRET || '',
 };
 

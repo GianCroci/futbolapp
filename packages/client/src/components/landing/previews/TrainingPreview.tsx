@@ -15,15 +15,15 @@ const item: Variants = {
 };
 
 const pitchLine = {
-  stroke: 'rgba(255,255,255,0.65)',
+  stroke: 'rgba(242,244,236,0.6)',
   strokeWidth: 1.5,
   fill: 'none',
 } as const;
 
 /**
  * Mini training-diagram preview: an SVG pitch where diagram items (X, O,
- * dashed movement arrow, ball) stagger in on scroll, with the ball looping a
- * gentle y-bob. WhileInView is stubbed in tests (setup.ts), so this renders
+ * dashed movement arrow, ball) stagger in once on scroll.
+ * WhileInView is stubbed in tests (setup.ts), so this renders
  * its final state there (SC-LAND-7).
  */
 export function TrainingPreview() {
@@ -40,7 +40,7 @@ export function TrainingPreview() {
       aria-label="Diagrama táctico animado"
     >
       {/* Pitch */}
-      <rect x="0" y="0" width="320" height="200" rx="12" fill="#2e8b57" />
+      <rect x="0" y="0" width="320" height="200" rx="12" fill="#237A4C" />
       <rect x="10" y="10" width="300" height="180" rx="8" {...pitchLine} />
       <line x1="160" y1="10" x2="160" y2="190" {...pitchLine} />
       <circle cx="160" cy="100" r="24" {...pitchLine} />
@@ -50,15 +50,15 @@ export function TrainingPreview() {
       {/* Attacker X */}
       <g transform="translate(100 128)">
         <motion.g variants={item} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
-          <line x1="-8" y1="-8" x2="8" y2="8" stroke="#ffffff" strokeWidth="4" strokeLinecap="round" />
-          <line x1="8" y1="-8" x2="-8" y2="8" stroke="#ffffff" strokeWidth="4" strokeLinecap="round" />
+          <line x1="-8" y1="-8" x2="8" y2="8" stroke="#F2F4EC" strokeWidth="4" strokeLinecap="round" />
+          <line x1="8" y1="-8" x2="-8" y2="8" stroke="#F2F4EC" strokeWidth="4" strokeLinecap="round" />
         </motion.g>
       </g>
 
       {/* Defender O */}
       <g transform="translate(235 78)">
         <motion.g variants={item} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
-          <circle r="11" fill="none" stroke="#f87171" strokeWidth="4" />
+          <circle r="11" fill="none" stroke="#E9B949" strokeWidth="4" />
         </motion.g>
       </g>
 
@@ -67,14 +67,14 @@ export function TrainingPreview() {
         d="M 118 140 C 150 120, 180 120, 225 92"
         variants={item}
         style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
-        stroke="#fbbf24"
+        stroke="#E9B949"
         strokeWidth="3"
         strokeDasharray="6 5"
         fill="none"
         strokeLinecap="round"
       />
 
-      {/* Ball with y-bob loop */}
+      {/* Ball */}
       <g transform="translate(205 162)">
         <motion.g
           variants={item}
@@ -82,9 +82,7 @@ export function TrainingPreview() {
         >
           <motion.circle
             r="6"
-            fill="#ffffff"
-            animate={{ y: [0, -6, 0] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+            fill="#F2F4EC"
           />
         </motion.g>
       </g>

@@ -12,7 +12,10 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     const authReq = req as AuthRequest;
     const teamId = req.params.teamId as string;
 
-    const injuries = await injuryService.getAllByTeam(teamId, authReq.user!.userId);
+    const injuries = await injuryService.getAllByTeam(
+      teamId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (injuries === null) {
       res.status(404).json({ error: 'Equipo no encontrado' });
       return;
@@ -29,7 +32,8 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const authReq = req as AuthRequest;
     const teamId = req.params.teamId as string;
-    const { playerId, injuryType, incidentDate, recoveryDate, notes } = req.body;
+    const { playerId, injuryType, incidentDate, recoveryDate, expectedRecoveryDate, notes } =
+      req.body;
 
     if (!playerId || typeof playerId !== 'string') {
       res.status(400).json({ error: 'El jugador es requerido' });
@@ -44,11 +48,14 @@ router.post('/', async (req: Request, res: Response, next: NextFunction) => {
       return;
     }
 
-    const injury = await injuryService.create(teamId, authReq.user!.userId, {
+    const injury = await injuryService.create(teamId, authReq.teamOwnerId ?? authReq.user!.userId, {
       playerId,
       injuryType,
       incidentDate: new Date(incidentDate),
-      ...(recoveryDate !== undefined && { recoveryDate: new Date(recoveryDate) }),
+      ...(recoveryDate !== undefined && {
+        recoveryDate: recoveryDate ? new Date(recoveryDate) : null,
+      }),
+      expectedRecoveryDate: expectedRecoveryDate ? new Date(expectedRecoveryDate) : null,
       ...(notes !== undefined && { notes }),
     });
 
@@ -79,14 +86,24 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
     const authReq = req as AuthRequest;
     const teamId = req.params.teamId as string;
     const injuryId = req.params.id as string;
-    const { injuryType, incidentDate, recoveryDate, notes } = req.body;
+    const { injuryType, incidentDate, recoveryDate, expectedRecoveryDate, notes } = req.body;
 
-    const injury = await injuryService.update(injuryId, teamId, authReq.user!.userId, {
-      ...(injuryType !== undefined && { injuryType }),
-      ...(incidentDate !== undefined && { incidentDate: new Date(incidentDate) }),
-      ...(recoveryDate !== undefined && { recoveryDate: recoveryDate ? new Date(recoveryDate) : undefined }),
-      ...(notes !== undefined && { notes }),
-    });
+    const injury = await injuryService.update(
+      injuryId,
+      teamId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+      {
+        ...(injuryType !== undefined && { injuryType }),
+        ...(incidentDate !== undefined && { incidentDate: new Date(incidentDate) }),
+        ...(recoveryDate !== undefined && {
+          recoveryDate: recoveryDate ? new Date(recoveryDate) : null,
+        }),
+        ...(expectedRecoveryDate !== undefined && {
+          expectedRecoveryDate: expectedRecoveryDate ? new Date(expectedRecoveryDate) : null,
+        }),
+        ...(notes !== undefined && { notes }),
+      },
+    );
 
     if (injury === null) {
       res.status(404).json({ error: 'Lesión no encontrada' });
@@ -95,7 +112,10 @@ router.put('/:id', async (req: Request, res: Response, next: NextFunction) => {
 
     res.json(injury);
   } catch (error) {
-    if (error instanceof Error && error.message === 'La fecha de recuperación no puede ser anterior a la fecha de lesión') {
+    if (
+      error instanceof Error &&
+      error.message === 'La fecha de recuperación no puede ser anterior a la fecha de lesión'
+    ) {
       res.status(400).json({ error: error.message });
       return;
     }
@@ -110,7 +130,11 @@ router.delete('/:id', async (req: Request, res: Response, next: NextFunction) =>
     const teamId = req.params.teamId as string;
     const injuryId = req.params.id as string;
 
-    const result = await injuryService.remove(injuryId, teamId, authReq.user!.userId);
+    const result = await injuryService.remove(
+      injuryId,
+      teamId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (result === null) {
       res.status(404).json({ error: 'Lesión no encontrada' });
       return;
@@ -129,7 +153,11 @@ router.patch('/:id/recover', async (req: Request, res: Response, next: NextFunct
     const teamId = req.params.teamId as string;
     const injuryId = req.params.id as string;
 
-    const injury = await injuryService.markRecovered(injuryId, teamId, authReq.user!.userId);
+    const injury = await injuryService.markRecovered(
+      injuryId,
+      teamId,
+      authReq.teamOwnerId ?? authReq.user!.userId,
+    );
     if (injury === null) {
       res.status(404).json({ error: 'Lesión no encontrada' });
       return;
@@ -137,7 +165,10 @@ router.patch('/:id/recover', async (req: Request, res: Response, next: NextFunct
 
     res.json(injury);
   } catch (error) {
-    if (error instanceof Error && error.message === 'La lesión ya ha sido marcada como recuperada') {
+    if (
+      error instanceof Error &&
+      error.message === 'La lesión ya ha sido marcada como recuperada'
+    ) {
       res.status(400).json({ error: error.message });
       return;
     }

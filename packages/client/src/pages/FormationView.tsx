@@ -2,22 +2,26 @@ import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Download, MessageCircle, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
 import { AppLayout } from '../components/layout/AppLayout';
+import { PitchPlayerName } from '../components/formations/PitchPlayerName';
 import { LoadingSpinner } from '../components/common/LoadingSpinner';
 import { useFormationStore, SlotAssignment } from '../store/formationStore';
 import { useMatchEventStore } from '../store/matchEventStore';
 import { useSubstitutionStore } from '../store/substitutionStore';
 import api from '../services/api';
 import { getPresetPositions } from '../utils/formationPresets';
-import { exportFormationPdf } from '../utils/pdfExport';
+
 import { EventForm } from '../components/match/EventForm';
 import { EventList } from '../components/match/EventList';
 import { SubstitutionModal } from '../components/match/SubstitutionModal';
 import { CitacionModal } from '../components/match/CitacionModal';
+import { CallupPanel } from '../components/match/CallupPanel';
+import { FormationExtras } from '../components/formations/FormationExtras';
 
 export function FormationViewPage() {
   const { teamId, formationId } = useParams<{ teamId: string; formationId: string }>();
   const navigate = useNavigate();
-  const { currentFormation, isLoading, fetchFormation, updatePlayerRating, updateComments } = useFormationStore();
+  const { currentFormation, isLoading, fetchFormation, updatePlayerRating, updateComments } =
+    useFormationStore();
   const { events, fetchEvents } = useMatchEventStore();
   const { substitutions, fetchSubstitutions, deleteSubstitution } = useSubstitutionStore();
   const [isEventFormOpen, setIsEventFormOpen] = useState(false);
@@ -53,9 +57,7 @@ export function FormationViewPage() {
       const ft = currentFormation.formationType;
       const positions = ft ? getPresetPositions(ft) : getPresetPositions(null);
       const viewSlots: SlotAssignment[] = positions.map((p) => {
-        const fp = currentFormation.players.find(
-          (fp) => fp.slotPosition === p.slotPosition
-        );
+        const fp = currentFormation.players.find((fp) => fp.slotPosition === p.slotPosition);
         return {
           slotPosition: p.slotPosition,
           positionX: fp?.positionX ?? p.positionX,
@@ -86,13 +88,22 @@ export function FormationViewPage() {
   );
 
   const starters = useMemo(
-    () => currentFormation?.players.filter((fp) => !fp.isSubstitute) ?? [],
-    [currentFormation]
+    () =>
+      currentFormation?.players.filter(
+        (fp) =>
+          (!fp.isSubstitute || enteredPlayerIds.has(fp.playerId)) &&
+          !substitutions.some((s) => s.playerOutId === fp.playerId) &&
+          !events.some((e) => e.eventType === 'RED_CARD' && e.playerId === fp.playerId),
+      ) ?? [],
+    [currentFormation, substitutions, enteredPlayerIds, events],
   );
 
   const substitutes = useMemo(
-    () => currentFormation?.players.filter((fp) => fp.isSubstitute) ?? [],
-    [currentFormation]
+    () =>
+      currentFormation?.players.filter(
+        (fp) => fp.isSubstitute && !enteredPlayerIds.has(fp.playerId),
+      ) ?? [],
+    [currentFormation, enteredPlayerIds],
   );
 
   const hasSubstitutes = substitutes.length > 0;
@@ -120,7 +131,11 @@ export function FormationViewPage() {
     setEditOpponent(currentFormation?.opponent ?? '');
     setEditScoreHome(currentFormation?.scoreHome?.toString() ?? '');
     setEditScoreAway(currentFormation?.scoreAway?.toString() ?? '');
-    setEditMatchDate(currentFormation?.matchDate ? new Date(currentFormation.matchDate).toISOString().split('T')[0] : '');
+    setEditMatchDate(
+      currentFormation?.matchDate
+        ? new Date(currentFormation.matchDate).toISOString().split('T')[0]
+        : '',
+    );
     setIsEditingMetadata(true);
   };
 
@@ -144,6 +159,7 @@ export function FormationViewPage() {
     if (!currentFormation || isExporting) return;
     setIsExporting(true);
     try {
+      const { exportFormationPdf } = await import('../utils/pdfExport');
       await exportFormationPdf(
         currentFormation,
         events,
@@ -168,7 +184,7 @@ export function FormationViewPage() {
     );
   }
 
-  if (!currentFormation) {
+  if (!currentFormation || currentFormation.id !== formationId) {
     return (
       <AppLayout>
         <div className="text-center py-20">
@@ -186,6 +202,11 @@ export function FormationViewPage() {
 
   return (
     <AppLayout>
+      <FormationExtras
+        key={currentFormation.id}
+        formation={currentFormation}
+        refresh={() => fetchFormation(teamId!, formationId!)}
+      />
       <div className="mb-4">
         <button
           onClick={() => navigate(`/teams/${teamId}/formations`)}
@@ -313,8 +334,11 @@ export function FormationViewPage() {
       {/* Pitch + Players split layout */}
       <div className="flex flex-col md:flex-row gap-6 mt-4">
         {/* Pitch view */}
-        <div className="flex justify-center md:flex-none md:w-[45%] self-start">
-          <div ref={pitchRef} className="relative w-full max-w-lg aspect-[3/4] md:aspect-[8/9] rounded-xl overflow-hidden shadow-inner">
+        <div className="flex w-full min-w-0 justify-center self-start md:w-[45%] md:flex-none">
+          <div
+            ref={pitchRef}
+            className="relative w-full max-w-lg aspect-[3/4] md:aspect-[8/9] rounded-xl overflow-hidden shadow-inner"
+          >
             <div className="absolute inset-0 bg-gradient-to-b from-green-600 via-green-500 to-green-700">
               <div className="absolute inset-[8%] border-2 border-white/30 rounded-lg" />
               <div className="absolute top-[50%] left-[8%] right-[8%] border-t-2 border-white/30" />
@@ -329,21 +353,13 @@ export function FormationViewPage() {
             {slots.map((slot) => (
               <div
                 key={slot.slotPosition}
-                className="absolute transform -translate-x-1/2 -translate-y-1/2"
+                className="absolute flex w-[18%] max-w-[82px] -translate-x-1/2 -translate-y-1/2 flex-col items-center text-white"
                 style={{ left: `${slot.positionX}%`, top: `${slot.positionY}%` }}
               >
-                <div className="w-14 h-14 rounded-full flex flex-col items-center justify-center border-2 border-white bg-green-700/90 text-white shadow-md">
-                  {slot.playerDorsal && (
-                    <span className="text-[10px] leading-none font-mono opacity-80">
-                      {slot.playerDorsal}
-                    </span>
-                  )}
-                  <div className="text-xs font-bold leading-tight text-center px-0.5">
-                    {(slot.playerName || '').split(' ').map((part, i) => (
-                      <span key={i} className="block">{part}</span>
-                    ))}
-                  </div>
+                <div className="grid size-7 place-items-center rounded-full border border-white bg-green-800 font-mono text-[10px] font-bold shadow-sm sm:size-9">
+                  {slot.playerDorsal ?? '•'}
                 </div>
+                {slot.playerName && <PitchPlayerName name={slot.playerName} />}
               </div>
             ))}
           </div>
@@ -353,63 +369,68 @@ export function FormationViewPage() {
         <div className="md:flex-1 md:min-w-0">
           <h3 className="text-sm font-semibold text-gray-700 mb-3">Jugadores</h3>
           <div className="grid grid-cols-1 gap-2">
-          {currentFormation.players
-            .filter((fp) => {
-              if (!fp.player) return false;
-              if (!fp.isSubstitute) return true;
-              return enteredPlayerIds.has(fp.playerId);
-            })
-            .map((fp) => {
-              const playerName = (fp.player as { name: string })?.name ?? fp.playerId;
-              const dorsal = (fp.player as { dorsal: number | null })?.dorsal;
-              const rating = fp.rating;
-              const enteredSub = substitutions.find((s) => s.playerInId === fp.playerId);
-              const didPlay = !fp.isSubstitute || !!enteredSub;
-              return (
-                <div
-                  key={fp.id}
-                  className={`px-3 py-2 bg-white rounded-lg border ${didPlay ? 'border-gray-200' : 'border-gray-100 opacity-60'}`}
-                >
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="w-7 h-7 rounded-full bg-green-100 text-green-800 flex items-center justify-center text-sm font-bold font-mono">
-                      {dorsal ?? '?'}
-                    </span>
-                    <span className="text-sm font-medium text-gray-800 truncate">
-                      {playerName}
-                    </span>
-                    {fp.isSubstitute && enteredSub && (
-                      <span className="text-[10px] text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">
-                        Ing. min {enteredSub.minute}
+            {currentFormation.players
+              .filter((fp) => {
+                if (!fp.player) return false;
+                if (!fp.isSubstitute) return true;
+                return enteredPlayerIds.has(fp.playerId);
+              })
+              .map((fp) => {
+                const playerName = (fp.player as { name: string })?.name ?? fp.playerId;
+                const dorsal = (fp.player as { dorsal: number | null })?.dorsal;
+                const rating = fp.rating;
+                const enteredSub = substitutions.find((s) => s.playerInId === fp.playerId);
+                const didPlay = !fp.isSubstitute || !!enteredSub;
+                return (
+                  <div
+                    key={fp.id}
+                    className={`px-3 py-2 bg-white rounded-lg border ${didPlay ? 'border-gray-200' : 'border-gray-100 opacity-60'}`}
+                  >
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <span className="w-7 h-7 rounded-full bg-green-100 text-green-800 flex items-center justify-center text-sm font-bold font-mono">
+                        {dorsal ?? '?'}
                       </span>
+                      <span className="text-sm font-medium text-gray-800 truncate">
+                        {playerName}
+                      </span>
+                      {fp.isSubstitute && enteredSub && (
+                        <span className="text-[10px] text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded">
+                          Ing. min {enteredSub.minute}
+                        </span>
+                      )}
+                    </div>
+                    {didPlay ? (
+                      <div className="flex flex-wrap items-center gap-1 sm:gap-2 pl-9">
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                          <button
+                            key={n}
+                            onClick={() => {
+                              if (!teamId || !formationId) return;
+                              updatePlayerRating(
+                                teamId,
+                                formationId,
+                                fp.playerId,
+                                n === rating ? null : n,
+                              );
+                            }}
+                            className={`w-5 h-5 rounded text-[10px] font-medium transition-colors ${
+                              n === rating
+                                ? 'bg-green-600 text-white'
+                                : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
+                            }`}
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-gray-400 pl-9">No ingresó al partido</p>
                     )}
                   </div>
-                  {didPlay ? (
-                    <div className="flex flex-wrap items-center gap-1 sm:gap-2 pl-9">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
-                        <button
-                          key={n}
-                          onClick={() => {
-                            if (!teamId || !formationId) return;
-                            updatePlayerRating(teamId, formationId, fp.playerId, n === rating ? null : n);
-                          }}
-                          className={`w-5 h-5 rounded text-[10px] font-medium transition-colors ${
-                            n === rating
-                              ? 'bg-green-600 text-white'
-                              : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                          }`}
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-[10px] text-gray-400 pl-9">No ingresó al partido</p>
-                  )}
-                </div>
-              );
-            })}
+                );
+              })}
+          </div>
         </div>
-      </div>
       </div>
 
       {/* Match Events */}
@@ -537,14 +558,18 @@ export function FormationViewPage() {
       </div>
 
       <EventForm
+        duration={currentFormation.duration || 90}
         isOpen={isEventFormOpen}
         onClose={() => setIsEventFormOpen(false)}
         teamId={teamId!}
         formationId={formationId!}
-        players={currentFormation.players.filter((fp) => !fp.isSubstitute || enteredPlayerIds.has(fp.playerId))}
+        players={currentFormation.players.filter(
+          (fp) => !fp.isSubstitute || enteredPlayerIds.has(fp.playerId),
+        )}
       />
 
       <SubstitutionModal
+        duration={currentFormation.duration || 90}
         isOpen={isSubstitutionModalOpen}
         onClose={() => setIsSubstitutionModalOpen(false)}
         teamId={teamId!}
@@ -564,6 +589,9 @@ export function FormationViewPage() {
           slotPosition: fp.isSubstitute ? `${fp.slotPosition} (suplente)` : fp.slotPosition,
         }))}
       />
+      {currentFormation.accessRole !== 'VIEWER' && (
+        <CallupPanel formationId={formationId!} names={playerNames} />
+      )}
     </AppLayout>
   );
 }
