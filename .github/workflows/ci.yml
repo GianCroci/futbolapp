@@ -1,8 +1,23 @@
-name: Verificación
-on: [push, pull_request]
+name: CI/CD
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -21,6 +36,8 @@ jobs:
       AUTH0_AUDIENCE: https://futbolapp.test/api
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -29,6 +46,7 @@ jobs:
       - run: npm run db:generate -w packages/server
       - run: npm run db:migrate -w packages/server
       - run: npm run build
+      - run: npx tsc --noEmit -p tsconfig.json
       - run: npm run test
       - run: npm audit --omit=dev --audit-level=high
       - run: npx playwright install --with-deps chromium
@@ -40,3 +58,67 @@ jobs:
           path: |
             artifacts/
             packages/client/test-results/
+          retention-days: 7
+
+  deploy:
+    name: Deploy production
+    needs: checks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://futbolapp-mu.vercel.app
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      PRODUCTION_URL: https://futbolapp-mu.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check deployment configuration
+        run: |
+          for variable in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!variable}" ]; then
+              echo "::error::Missing GitHub Actions configuration: $variable"
+              exit 1
+            fi
+          done
+      - run: npm ci --include=dev
+      - name: Install Vercel CLI
+        run: npm install --global vercel@68.0.0
+      - name: Pull production settings
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Build production artifact
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Stage deployment
+        id: stage
+        run: |
+          vercel deploy --prebuilt --prod --skip-domain --yes --json --token="$VERCEL_TOKEN" > .vercel/deployment.json
+          node scripts/deployment-url.cjs >> "$GITHUB_OUTPUT"
+      - name: Apply production migrations
+        run: node scripts/migrate-production.cjs
+      - name: Check staged API
+        env:
+          DEPLOYMENT_URL: ${{ steps.stage.outputs.url }}
+        run: |
+          vercel curl /api/health --deployment "$DEPLOYMENT_URL" --token="$VERCEL_TOKEN" -- --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 | jq -e '.status == "ok"'
+          vercel curl /api/ready --deployment "$DEPLOYMENT_URL" --token="$VERCEL_TOKEN" -- --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 | jq -e '.status == "ready"'
+      - name: Promote to production
+        env:
+          DEPLOYMENT_URL: ${{ steps.stage.outputs.url }}
+        run: vercel promote "$DEPLOYMENT_URL" --yes --token="$VERCEL_TOKEN"
+      - name: Verify public deployment
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 "$PRODUCTION_URL/" > /dev/null
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 "$PRODUCTION_URL/api/ready" | jq -e '.status == "ready"'
+          printf '### Production\n\n%s\n\nCommit: `%s`\n' "$PRODUCTION_URL" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
