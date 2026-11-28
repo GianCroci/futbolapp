@@ -47,7 +47,7 @@ Capturas de escritorio y móvil se generan en `artifacts/`; no se versionan. Las
 
 ### Vercel
 
-El proyecto se despliega desde la raíz del repositorio con `vercel.json`. El cliente se publica desde `packages/client/dist` y `api/index.ts` expone Express como función, conservando las rutas `/api/*` y el fallback de navegación de React Router. El build genera Prisma Client antes de compilar.
+El proyecto se despliega desde la raíz del repositorio con `vercel.json`, usando Node.js 22. El cliente se publica desde `packages/client/dist` y `api/index.ts` expone Express como función, conservando las rutas `/api/*` y el fallback de navegación de React Router. La instalación usa `npm ci --include=dev` para disponer de las herramientas de compilación incluso con `NODE_ENV=production`. El build genera Prisma Client antes de compilar. La API se ejecuta en São Paulo (`gru1`), junto a la base PostgreSQL de producción.
 
 1. Vincular el proyecto con `vercel link` desde la raíz.
 2. Crear una base PostgreSQL de producción en el plan gratuito del proveedor elegido y configurar `DATABASE_URL` en Vercel. Una conexión a `localhost` no sirve en producción.

@@ -11,3 +11,6 @@ playwright-report/
 test-results/
 artifacts/
 .vercel/
+
+.env.local
+.env.*.local

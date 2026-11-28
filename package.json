@@ -13,7 +13,7 @@
     "test:e2e": "npm run test:e2e -w packages/client"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.12.0 <23"
   },
   "overrides": {
     "deepmerge-ts": "$deepmerge-ts"
