@@ -18,7 +18,7 @@ export default function InvitationPage() {
         <p className="eyebrow">CUERPO TÉCNICO</p>
         <h1>Hay un lugar para vos.</h1>
         <p>
-          Te invitaron a colaborar con un equipo en FutbolApp. Iniciá sesión y aceptá el acceso.
+          Te invitaron a colaborar con un equipo en Mis once. Iniciá sesión y aceptá el acceso.
         </p>
         {error && <div className="notice-error">{error}</div>}
         <button

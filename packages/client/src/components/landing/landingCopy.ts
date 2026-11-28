@@ -43,7 +43,7 @@ export interface LandingModule {
 }
 
 export const landingCopy = {
-  brand: 'FutbolApp',
+  brand: 'Mis once',
   navigation: { label: 'Navegación principal', start: 'Cómo empezar' },
   hero: {
     title: 'Tu idea de juego.',
@@ -85,7 +85,7 @@ export const landingCopy = {
     desc: 'Creá el plantel, prepará una formación y construí tu forma de trabajar, práctica a práctica.',
   },
   footer: {
-    copyright: (year: number) => `© ${year} FutbolApp`,
+    copyright: (year: number) => `© ${year} Mis once`,
   },
 } as const;
 

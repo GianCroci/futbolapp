@@ -278,7 +278,7 @@ export async function exportFormationPdf(
     doc.setFontSize(7);
     doc.setTextColor(160, 160, 160);
     doc.text(
-      `FutbolApp  |  Pagina ${i} de ${pageCount}`,
+      `Mis once  |  Pagina ${i} de ${pageCount}`,
       pageWidth / 2,
       doc.internal.pageSize.getHeight() - 6,
       { align: 'center' },

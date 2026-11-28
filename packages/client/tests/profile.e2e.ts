@@ -30,7 +30,7 @@ test('el perfil muestra la cuenta y solicita el enlace sin enviar correo ni cont
   ).toBeTruthy();
 });
 
-test('las cuentas de Google gestionan su contraseña fuera de FutbolApp', async ({ page }) => {
+test('las cuentas de Google gestionan su contraseña fuera de Mis once', async ({ page }) => {
   await page.goto('/tests/workspace-harness.html?screen=/perfil&provider=google');
   await expect(page.getByText(/Ingresás con Google/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Solicitar enlace de cambio' })).toHaveCount(0);

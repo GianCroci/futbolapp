@@ -1,4 +1,4 @@
-# Administración de FutbolApp
+# Administración de Mis once
 
 El panel `/admin` comparte el despliegue de la aplicación. Cada llamada a `/api/admin` requiere un token válido para la API y un ID autorizado en el servidor. El enlace en el menú es informativo: abrir la URL directamente no da acceso. No existe una ruta pública para darse permiso de administrador.
 

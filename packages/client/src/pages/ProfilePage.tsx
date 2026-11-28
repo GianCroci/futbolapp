@@ -52,7 +52,7 @@ export default function ProfilePage() {
         <div>
           <p className="eyebrow">TU CUENTA</p>
           <h1>Mi perfil</h1>
-          <p>Consultá tus datos y gestioná cómo ingresás a FutbolApp.</p>
+          <p>Consultá tus datos y gestioná cómo ingresás a Mis once.</p>
         </div>
       </header>
       <div className="grid gap-4 mb-5 lg:grid-cols-2">

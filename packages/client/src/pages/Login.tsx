@@ -11,7 +11,7 @@ export function LoginPage() {
           <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-green-600 to-green-700 text-white flex items-center justify-center shadow-lg">
             <Goal className="w-8 h-8" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-800">FutbolApp</h1>
+          <h1 className="text-3xl font-bold text-gray-800">Mis once</h1>
           <p className="text-gray-500 mt-2">Gestión de equipos de fútbol</p>
         </div>
 

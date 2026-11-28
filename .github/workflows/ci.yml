@@ -71,12 +71,12 @@ jobs:
       cancel-in-progress: false
     environment:
       name: production
-      url: https://futbolapp-mu.vercel.app
+      url: ${{ vars.PRODUCTION_URL || 'https://misonce.com.ar' }}
     env:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      PRODUCTION_URL: https://futbolapp-mu.vercel.app
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://misonce.com.ar' }}
     steps:
       - uses: actions/checkout@v4
         with:

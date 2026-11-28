@@ -1,4 +1,4 @@
-# Propuesta freemium de FutbolApp
+# Propuesta freemium de Mis once
 
 ## Primera etapa: cupos sin cobro
 
@@ -21,7 +21,7 @@ Los cupos son totales y no se acumulan. El segundo plantel requiere como mínimo
 ## Cobro y ciclo de vida
 
 - Mostrar plan, planteles usados, precio mensual y próxima renovación en «Plan y facturación». Al intentar crear un plantel adicional, ofrecer el plan correspondiente. Gratis no requiere medio de pago.
-- Usar el checkout alojado de [Suscripciones de Mercado Pago](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-configuration/subscription-no-associated-plan/pending-payments). El servidor crea la suscripción con una referencia interna, precio y moneda definidos por FutbolApp. El usuario completa la autorización en Mercado Pago. FutbolApp no recibe ni almacena datos de tarjeta.
+- Usar el checkout alojado de [Suscripciones de Mercado Pago](https://www.mercadopago.com.ar/developers/es/docs/subscriptions/integration-configuration/subscription-no-associated-plan/pending-payments). El servidor crea la suscripción con una referencia interna, precio y moneda definidos por Mis once. El usuario completa la autorización en Mercado Pago. Mis once no recibe ni almacena datos de tarjeta.
 - El regreso del checkout muestra «Estamos verificando tu pago». Para habilitar un plan pago, validar la notificación y consultar el pago real en Mercado Pago. Verificar referencia, cuenta receptora, importe, moneda y estado aprobado; la autorización de la suscripción por sí sola no equivale a una cuota pagada. Procesar eventos repetidos o fuera de orden sin extender dos veces el acceso y reconciliar los eventos que no lleguen. Referencia: [notificaciones de suscripciones](https://www.mercadopago.com.ar/developers/en/docs/zero-dollar-auth/additional-content/your-integrations/notifications/additional-info).
 - Cancelar detiene la renovación y conserva el plan hasta el fin del período pagado. Si vence o baja el plan, conservar todos los datos, permitir al propietario elegir qué planteles quedan editables y dejar el excedente en modo lectura también para colaboradores. Evitar quitar acceso a cuentas existentes en el lanzamiento: dar un período de transición antes de exigir cupos. La política para reembolsos, rechazos y contracargos se valida antes de producción.
 - Confirmar en la cuenta comercial las [comisiones y plazos de acreditación](https://www.mercadopago.com.ar/herramientas-para-vender/suscripciones?code=KMJXX) antes de fijar precios. Una transferencia con verificación manual puede servir para un piloto con pocos clubes; no automatiza renovaciones ni conciliación.

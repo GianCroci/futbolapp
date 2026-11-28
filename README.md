@@ -1,6 +1,8 @@
-# FutbolApp
+# Mis once
 
 Espacio de trabajo para entrenadores: equipos y plantel, formaciones independientes o vinculadas opcionalmente al fixture, estadísticas, disponibilidad, entrenamientos, biblioteca de ejercicios y cuerpo técnico.
+
+Dominio de la aplicación: [misonce.com.ar](https://misonce.com.ar). Ver [configuración del dominio](docs/DOMINIO.md).
 
 ## Desarrollo
 

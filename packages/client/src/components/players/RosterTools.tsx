@@ -50,7 +50,7 @@ export function RosterTools({
             setBusy(true);
             try {
               const { data } = await api.get(`/workspace/teams/${teamId}/export`);
-              downloadFile('equipo-futbolapp.json', JSON.stringify(data, null, 2));
+              downloadFile('equipo-misonce.json', JSON.stringify(data, null, 2));
             } catch (e) {
               setError(errorMessage(e));
             } finally {

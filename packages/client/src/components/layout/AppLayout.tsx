@@ -51,7 +51,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </a>
       <header className="workspace-mobile">
         <Link to="/dashboard">
-          <Goal size={23} /> FutbolApp
+          <Goal size={23} /> Mis once
         </Link>
         <button onClick={() => setOpen(true)} aria-label="Abrir navegación" aria-expanded={open}>
           <Menu />
@@ -71,7 +71,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <Goal size={25} />
             </span>
             <span>
-              FutbolApp<small>CUERPO TÉCNICO</small>
+              Mis once<small>CUERPO TÉCNICO</small>
             </span>
           </Link>
           <button
@@ -133,7 +133,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           {children}
         </main>
         <footer className="workspace-footer">
-          FutbolApp <span>Tu próxima decisión empieza acá.</span>
+          Mis once <span>Tu próxima decisión empieza acá.</span>
         </footer>
       </div>
     </div>

@@ -47,7 +47,10 @@ app.use((req, res, next) => {
 });
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    origin: (process.env.CORS_ORIGIN || 'http://localhost:5173')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
     credentials: true,
     exposedHeaders: ['X-Next-Cursor', 'X-Request-Id'],
   }),

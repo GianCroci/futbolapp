@@ -31,6 +31,7 @@ En Settings → Secrets and variables → Actions:
 | Secret | `VERCEL_TOKEN` | Token de Vercel con acceso al proyecto; renovar antes de su vencimiento. |
 | Variable | `VERCEL_ORG_ID` | `team_4WQkEeEch84Sg3KWyHGD0ioJ` |
 | Variable | `VERCEL_PROJECT_ID` | `prj_8o9FmB3d6SggGtOAW5TuB9BDVLCn` |
+| Variable | `PRODUCTION_URL` | Origen público activo para la promoción y sus verificaciones. El destino es `https://misonce.com.ar`; durante la propagación DNS puede usarse la URL de Vercel. |
 
 Auth0, Gemini y las conexiones PostgreSQL permanecen en las variables Production de Vercel. No se copian sus valores al repositorio, al resumen del workflow ni a los artefactos de pruebas.
 

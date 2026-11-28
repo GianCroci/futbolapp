@@ -94,7 +94,7 @@ export default function AdminPage() {
     <AppLayout>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">GESTIÓN DE FUTBOLAPP</p>
+          <p className="eyebrow">GESTIÓN DE MIS ONCE</p>
           <h1>Administración</h1>
           <p>Consultá la actividad de las cuentas y administrá sus planes.</p>
         </div>

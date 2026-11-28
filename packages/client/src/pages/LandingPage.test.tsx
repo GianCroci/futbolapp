@@ -73,7 +73,7 @@ describe('LandingPage (SC-LAND-1, 5, 6, 7, 8, 9, 10, 13)', () => {
   it('renders instantly with brand, hero title and sign-in CTA (SC-LAND-1, 5)', () => {
     renderLanding();
 
-    expect(screen.getAllByText('FutbolApp').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Mis once').length).toBeGreaterThan(0);
     expect(
       screen.getByRole('heading', {
         name: 'Tu idea de juego. Tu equipo en orden.',
@@ -193,7 +193,7 @@ describe('LandingPage (SC-LAND-1, 5, 6, 7, 8, 9, 10, 13)', () => {
     renderLanding();
 
     expect(
-      screen.getByText(`© ${new Date().getFullYear()} FutbolApp`),
+      screen.getByText(`© ${new Date().getFullYear()} Mis once`),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /iniciar sesión/i }),
