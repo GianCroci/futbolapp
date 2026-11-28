@@ -1,6 +1,7 @@
 {
   "extends": "./packages/server/tsconfig.json",
   "compilerOptions": {
+    "lib": ["ES2022"],
     "rootDir": ".",
     "outDir": "./.vercel/ts-build"
   },
