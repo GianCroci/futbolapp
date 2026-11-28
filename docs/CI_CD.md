@@ -16,6 +16,8 @@ El job `Deploy production` requiere que `checks` termine correctamente. Solo se 
 4. Verifica `/api/health` y `/api/ready` en el despliegue preparado.
 5. Promueve ese mismo artefacto al dominio público y vuelve a comprobar la web y PostgreSQL.
 
+La promoción usa la API de Vercel con el equipo y el proyecto explícitos, y espera a que termine la asignación de dominios. Esto permite usar un token limitado al equipo sin depender de consultas del perfil personal de la CLI.
+
 Un fallo antes de la promoción conserva el despliegue público anterior. Las migraciones ya aplicadas no se revierten automáticamente: deben ser compatibles con la versión que está atendiendo tráfico. Para cambios destructivos, separar la expansión del esquema, el cambio de aplicación y la eliminación posterior. Los backups y las restauraciones se gestionan según [la guía de migración](MIGRACION.md).
 
 La integración Git nativa está deshabilitada en `vercel.json` para que no publique por fuera del pipeline. La autenticación de Vercel usa un token de automatización, independiente de la sesión local de la CLI.
