@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { translateSpringRoute } from './springRoutes';
 
 let tokenProvider: (() => Promise<string>) | null = null;
 let sessionGeneration = 0;
@@ -12,6 +13,19 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 api.interceptors.request.use(async (config) => {
+  if (import.meta.env.MODE === 'spring' && config.url) {
+    const { url, scopeKeys } = translateSpringRoute(config.method ?? 'get', config.url);
+    config.url = url;
+    if (scopeKeys.length && config.params instanceof URLSearchParams) {
+      const params = new URLSearchParams(config.params);
+      scopeKeys.forEach((key) => params.delete(key));
+      config.params = params;
+    } else if (scopeKeys.length && config.params) {
+      config.params = Object.fromEntries(
+        Object.entries(config.params).filter(([key]) => !scopeKeys.includes(key)),
+      );
+    }
+  }
   (config as typeof config & { generation: number }).generation = sessionGeneration;
   if (tokenProvider) config.headers.Authorization = `Bearer ${await tokenProvider()}`;
   if ((config as typeof config & { generation: number }).generation !== sessionGeneration)

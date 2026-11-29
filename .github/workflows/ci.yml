@@ -77,6 +77,9 @@ jobs:
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://misonce.com.ar' }}
+      VITE_AUTH0_DOMAIN: ${{ vars.VITE_AUTH0_DOMAIN }}
+      VITE_AUTH0_CLIENT_ID: ${{ vars.VITE_AUTH0_CLIENT_ID }}
+      VITE_AUTH0_AUDIENCE: ${{ vars.VITE_AUTH0_AUDIENCE }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,7 +90,7 @@ jobs:
           cache: npm
       - name: Check deployment configuration
         run: |
-          for variable in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+          for variable in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VITE_AUTH0_DOMAIN VITE_AUTH0_CLIENT_ID VITE_AUTH0_AUDIENCE; do
             if [ -z "${!variable}" ]; then
               echo "::error::Missing GitHub Actions configuration: $variable"
               exit 1
@@ -96,17 +99,25 @@ jobs:
       - run: npm ci --include=dev
       - name: Install Vercel CLI
         run: npm install --global vercel@68.0.0
-      - name: Pull production settings
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-      - name: Build production artifact
-        run: vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Build frontend for Spring Boot
+        run: |
+          npm run build -w packages/client -- --mode spring
+          node scripts/prepare-spring-vercel.mjs
       - name: Stage deployment
         id: stage
         run: |
           vercel deploy --prebuilt --prod --skip-domain --yes --json --token="$VERCEL_TOKEN" > .vercel/deployment.json
           node scripts/deployment-url.cjs >> "$GITHUB_OUTPUT"
-      - name: Apply production migrations
-        run: node scripts/migrate-production.cjs
+      - name: Wait for Spring Boot on Render
+        run: |
+          for attempt in {1..6}; do
+            if curl --fail --silent --show-error --max-time 40 \
+              https://misonce-api-production.onrender.com/api/ready | jq -e '.status == "ready"'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
       - name: Check staged API
         env:
           DEPLOYMENT_URL: ${{ steps.stage.outputs.url }}
