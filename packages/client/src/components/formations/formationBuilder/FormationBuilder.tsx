@@ -97,7 +97,7 @@ export function FormationBuilderPage() {
       api.get<Player[]>(`/teams/${teamId}/players`),
       api.get<{ entries: FixtureEntry[] }>(`/teams/${teamId}/fixtures`),
       formationId
-        ? api.get<Formation>(`/teams/${teamId}/formations/${formationId}`)
+        ? api.get<Formation>(`/formations/${formationId}`, { params: { teamId } })
         : Promise.resolve(null),
     ])
       .then(([t, p, f, saved]) => {
@@ -247,7 +247,7 @@ export function FormationBuilderPage() {
         ],
       };
       const response = formationId
-        ? await api.put(`/teams/${teamId}/formations/${formationId}`, payload)
+        ? await api.put(`/formations/${formationId}`, payload, { params: { teamId } })
         : await api.post(`/teams/${teamId}/formations`, payload);
       setBaseline(JSON.stringify(board));
       draft.clear();

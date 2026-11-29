@@ -18,22 +18,6 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: futbolapp_ci
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql://postgres:test@localhost:5432/futbolapp_ci
-      AUTH0_DOMAIN: test.auth0.com
-      AUTH0_AUDIENCE: https://futbolapp.test/api
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,10 +27,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run db:generate -w packages/server
-      - run: npm run db:migrate -w packages/server
       - run: npm run build
-      - run: npx tsc --noEmit -p tsconfig.json
       - run: npm run test
       - run: npm audit --omit=dev --audit-level=high
       - run: npx playwright install --with-deps chromium
@@ -101,7 +82,7 @@ jobs:
         run: npm install --global vercel@68.0.0
       - name: Build frontend for Spring Boot
         run: |
-          npm run build -w packages/client -- --mode spring
+          npm run build
           node scripts/prepare-spring-vercel.mjs
       - name: Stage deployment
         id: stage

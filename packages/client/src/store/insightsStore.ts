@@ -118,7 +118,7 @@ export const useInsightsStore = create<InsightsState>((set, get) => {
         question,
         history: history.length > 0 ? history : undefined,
       };
-      const response = await api.post<InsightsResponse>(`/teams/${teamId}/insights/query`, body);
+      const response = await api.post<InsightsResponse>(`/teams/${teamId}/insights`, body);
       const answerMessage = makeMessage('assistant', response.data.answer);
       set((state) => {
         const messages = [...(state.conversations[teamId]?.messages ?? []), answerMessage];

@@ -107,7 +107,7 @@ export function FixtureTab({ teamId }: FixtureTabProps) {
     if (entries.length === 0) return;
     setIsMirroring(true);
     try {
-      await api.post(`/teams/${teamId}/fixtures/mirror`, { lastRound: maxMatchDay });
+      await api.post(`/fixtures/mirror?teamId=${encodeURIComponent(teamId)}`, { lastRound: maxMatchDay });
       await fetchFixtures(teamId);
     } catch (err) {
       setActionError(errorMessage(err));

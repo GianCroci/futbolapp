@@ -105,7 +105,7 @@ export const useFormationStore = create<FormationState>((set, get) => ({
     const version = ++fetchVersion;
     set({ isLoading: true, error: null, currentFormation: null });
     try {
-      const response = await api.get(`/teams/${teamId}/formations/${formationId}`);
+      const response = await api.get(`/formations/${formationId}?teamId=${encodeURIComponent(teamId)}`);
       if (version !== fetchVersion) return;
       set({ currentFormation: response.data, isLoading: false });
     } catch (error: unknown) {
@@ -121,14 +121,14 @@ export const useFormationStore = create<FormationState>((set, get) => ({
   },
 
   updateFormation: async (teamId, formationId, data) => {
-    const response = await api.put(`/teams/${teamId}/formations/${formationId}`, data);
+    const response = await api.put(`/formations/${formationId}?teamId=${encodeURIComponent(teamId)}`, data);
     set((state) => ({
       formations: state.formations.map((f) => (f.id === formationId ? response.data : f)),
     }));
   },
 
   deleteFormation: async (teamId, formationId) => {
-    await api.delete(`/teams/${teamId}/formations/${formationId}`);
+    await api.delete(`/formations/${formationId}?teamId=${encodeURIComponent(teamId)}`);
     set((state) => ({
       formations: state.formations.filter((f) => f.id !== formationId),
       currentFormation: state.currentFormation?.id === formationId ? null : state.currentFormation,
@@ -137,7 +137,7 @@ export const useFormationStore = create<FormationState>((set, get) => ({
 
   updatePlayerRating: async (teamId, formationId, playerId, rating) => {
     const response = await api.patch(
-      `/teams/${teamId}/formations/${formationId}/players/${playerId}/rating`,
+      `/formations/${formationId}/rating?teamId=${encodeURIComponent(teamId)}&playerId=${encodeURIComponent(playerId)}`,
       { rating },
     );
     set((state) => {
@@ -154,7 +154,7 @@ export const useFormationStore = create<FormationState>((set, get) => ({
   },
 
   updateComments: async (teamId, formationId, comments) => {
-    const response = await api.patch(`/teams/${teamId}/formations/${formationId}`, { comments });
+    const response = await api.patch(`/formations/${formationId}?teamId=${encodeURIComponent(teamId)}`, { comments });
     set(
       (state) =>
         ({

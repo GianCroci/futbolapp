@@ -1,2 +1,0 @@
-CREATE TYPE "AccountPlan" AS ENUM ('FREE', 'SILVER', 'GOLD');
-ALTER TABLE "User" ADD COLUMN "plan" "AccountPlan" NOT NULL DEFAULT 'FREE';

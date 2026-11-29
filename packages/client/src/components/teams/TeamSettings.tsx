@@ -40,7 +40,7 @@ export function TeamSettings({ team, refresh }: { team: Team; refresh: () => voi
             e.preventDefault();
             setBusy(true);
             try {
-              await api.patch(`/workspace/teams/${team.id}/settings`, form);
+              await api.patch(`/teams/${team.id}/settings`, form);
               refresh();
               setOpen(false);
             } catch (e) {

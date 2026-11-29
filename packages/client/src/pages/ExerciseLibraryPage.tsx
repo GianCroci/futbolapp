@@ -67,7 +67,7 @@ export default function ExerciseLibraryPage() {
         id = data.id;
         setEditing((e) => (e ? { ...e, id } : e));
       }
-      await api.put(`/workspace/templates/${id}`, editing);
+      await api.put(`/exercise-templates/${id}`, editing);
       draft.clear();
       setEditing(null);
       setBaseline('');

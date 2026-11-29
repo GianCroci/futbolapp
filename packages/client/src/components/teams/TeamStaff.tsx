@@ -20,7 +20,7 @@ export function TeamStaff({ team }: { team: Team }) {
   const [copied, setCopied] = useState(false);
   const load = () =>
     api
-      .get<Member[]>(`/collaboration/teams/${team.id}/members`)
+      .get<Member[]>(`/teams/${team.id}/members`)
       .then((r) => setMembers(r.data))
       .catch((e) => setError(errorMessage(e)));
   if (userId !== team.userId) return null;
@@ -57,7 +57,7 @@ export function TeamStaff({ team }: { team: Team }) {
           onClick={async () => {
             setBusy(true);
             try {
-              const { data } = await api.post(`/collaboration/teams/${team.id}/invitations`, {
+              const { data } = await api.post(`/teams/${team.id}/invitations`, {
                 role,
               });
               setLink(`${window.location.origin}/invitacion/${data.token}`);
@@ -109,7 +109,7 @@ export function TeamStaff({ team }: { team: Team }) {
                 aria-label="Revocar acceso"
                 onClick={async () => {
                   try {
-                    await api.delete(`/collaboration/teams/${team.id}/members/${member.id}`);
+                    await api.delete(`/team-members/${member.id}?teamId=${encodeURIComponent(team.id)}`);
                     await load();
                   } catch (e) {
                     setError(errorMessage(e));
@@ -128,7 +128,7 @@ export function TeamStaff({ team }: { team: Team }) {
           className="text-link mt-5"
           onClick={async () => {
             try {
-              await api.delete(`/collaboration/teams/${team.id}/invitations`);
+              await api.delete(`/teams/${team.id}/invitations`);
               setLink('');
             } catch (e) {
               setError(errorMessage(e));

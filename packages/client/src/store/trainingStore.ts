@@ -135,7 +135,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
   updateStage: async (id, stageId, input) => {
     await enqueue(id, async () => {
       const stage = get().currentSession?.stages?.find((stage) => stage.id === stageId);
-      const { data } = await api.put<TrainingStage>(`/training-sessions/${id}/stages/${stageId}`, {
+      const { data } = await api.put<TrainingStage>(`/training-stages/${stageId}?sessionId=${encodeURIComponent(id)}`, {
         ...input,
         expectedUpdatedAt: stage?.updatedAt,
       });
@@ -149,7 +149,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
     });
   },
   deleteStage: async (id, stageId) => {
-    await api.delete(`/training-sessions/${id}/stages/${stageId}`);
+    await api.delete(`/training-stages/${stageId}?sessionId=${encodeURIComponent(id)}`);
     if (get().currentSession?.id === id)
       set((s) => ({
         currentSession: {
@@ -159,7 +159,7 @@ export const useTrainingStore = create<TrainingState>((set, get) => ({
       }));
   },
   reorderStages: async (id, order) => {
-    const { data } = await api.patch<TrainingStage[]>(`/training-sessions/${id}/stages/reorder`, {
+    const { data } = await api.patch<TrainingStage[]>(`/training-sessions/${id}/stage-order`, {
       order,
     });
     if (get().currentSession?.id === id)

@@ -44,7 +44,7 @@ export function StatisticsPanel({ teamId }: { teamId: string }) {
           params: filters,
           signal: controller.signal,
         }),
-        api.get<Summary>(`/teams/${teamId}/stats/summary`, {
+        api.get<Summary>(`/teams/${teamId}/stats-summary`, {
           params: { season: filters.season || undefined },
           signal: controller.signal,
         }),

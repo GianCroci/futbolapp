@@ -32,7 +32,7 @@ export const useSubstitutionStore = create<SubstitutionState>((set) => ({
     const version = ++fetchVersion;
     set({ isLoading: true, error: null, substitutions: [] });
     try {
-      const response = await api.get(`/teams/${teamId}/formations/${formationId}/substitutions`);
+      const response = await api.get(`/formations/${formationId}/substitutions?teamId=${encodeURIComponent(teamId)}`);
       if (version !== fetchVersion) return;
       set({ substitutions: response.data, isLoading: false });
     } catch (error: unknown) {
@@ -44,7 +44,7 @@ export const useSubstitutionStore = create<SubstitutionState>((set) => ({
 
   createSubstitution: async (teamId, formationId, data) => {
     const response = await api.post(
-      `/teams/${teamId}/formations/${formationId}/substitutions`,
+      `/formations/${formationId}/substitutions?teamId=${encodeURIComponent(teamId)}`,
       data,
     );
     set((state) => ({ substitutions: [...state.substitutions, response.data] }));
@@ -52,7 +52,7 @@ export const useSubstitutionStore = create<SubstitutionState>((set) => ({
   },
 
   deleteSubstitution: async (teamId, formationId, substitutionId) => {
-    await api.delete(`/teams/${teamId}/formations/${formationId}/substitutions/${substitutionId}`);
+    await api.delete(`/substitutions/${substitutionId}?teamId=${encodeURIComponent(teamId)}&formationId=${encodeURIComponent(formationId)}`);
     set((state) => ({
       substitutions: state.substitutions.filter((s) => s.id !== substitutionId),
     }));

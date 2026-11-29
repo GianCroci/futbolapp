@@ -45,20 +45,20 @@ export const useFixtureStore = create<FixtureState>((set) => ({
   },
 
   updateEntry: async (teamId, id, data) => {
-    const response = await api.put<FixtureEntry>(`/teams/${teamId}/fixtures/${id}`, data);
+    const response = await api.put<FixtureEntry>(`/fixtures/${id}?teamId=${encodeURIComponent(teamId)}`, data);
     set((state) => ({
       entries: state.entries.map((e) => (e.id === id ? response.data : e)),
     }));
   },
 
   deleteEntry: async (teamId, id) => {
-    await api.delete(`/teams/${teamId}/fixtures/${id}`);
+    await api.delete(`/fixtures/${id}?teamId=${encodeURIComponent(teamId)}`);
     set((state) => ({ entries: state.entries.filter((e) => e.id !== id) }));
   },
 
   updateImage: async (teamId, fixtureImage) => {
     const response = await api.patch<{ fixtureImage: string | null }>(
-      `/teams/${teamId}/fixtures/image`,
+      `/teams/${teamId}/fixture-image`,
       { fixtureImage },
     );
     set({ fixtureImage: response.data.fixtureImage });

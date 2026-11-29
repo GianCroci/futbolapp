@@ -29,7 +29,7 @@ export function FormationExtras({
               setBusy(true);
               setError('');
               try {
-                await api.patch(`/teams/${formation.teamId}/formations/${formation.id}`, {
+                await api.patch(`/formations/${formation.id}?teamId=${encodeURIComponent(formation.teamId)}`, {
                   status: e.target.value,
                 });
                 refresh();
@@ -58,7 +58,7 @@ export function FormationExtras({
                 setBusy(true);
                 try {
                   const { data } = await api.post(
-                    `/teams/${formation.teamId}/formations/${formation.id}/duplicate`,
+                    `/formations/${formation.id}/duplicate?teamId=${encodeURIComponent(formation.teamId)}`,
                   );
                   navigate(`/teams/${formation.teamId}/formations/edit/${data.id}`);
                 } catch (e) {
@@ -121,7 +121,7 @@ export function FormationExtras({
               onClick={async () => {
                 setBusy(true);
                 try {
-                  await api.patch(`/teams/${formation.teamId}/formations/${formation.id}`, {
+                  await api.patch(`/formations/${formation.id}?teamId=${encodeURIComponent(formation.teamId)}`, {
                     videoUrl: video || null,
                     videoNotes: notes || null,
                   });

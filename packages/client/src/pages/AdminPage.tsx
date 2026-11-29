@@ -70,7 +70,7 @@ export default function AdminPage() {
     setSaving(true);
     setSaveError('');
     try {
-      await api.put(`/admin/users/${edit.id}/plan`, { plan, expectedPlan: edit.plan });
+      await api.put(`/admin/plans/${edit.id}`, { plan, expectedPlan: edit.plan });
       setNotice(`Plan ${ACCOUNT_PLANS[plan].name} asignado a ${edit.name || edit.email}.`);
       setEdit(null);
       setVersion((value) => value + 1);

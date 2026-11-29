@@ -52,14 +52,14 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   },
 
   updatePlayer: async (teamId, playerId, data) => {
-    const response = await api.put(`/teams/${teamId}/players/${playerId}`, data);
+    const response = await api.put(`/players/${playerId}?teamId=${encodeURIComponent(teamId)}`, data);
     set((state) => ({
       players: state.players.map((p) => (p.id === playerId ? response.data : p)),
     }));
   },
 
   deletePlayer: async (teamId, playerId) => {
-    await api.delete(`/teams/${teamId}/players/${playerId}`);
+    await api.delete(`/players/${playerId}?teamId=${encodeURIComponent(teamId)}`);
     set((state) => ({
       players: state.players.filter((p) => p.id !== playerId),
     }));

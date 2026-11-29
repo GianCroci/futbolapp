@@ -250,7 +250,7 @@ export function TrainingSessionsPage() {
                     setBusy(true);
                     try {
                       const { data } = await api.post(
-                        `/workspace/training/${session.id}/duplicate`,
+                        `/training-sessions/${session.id}/duplicate`,
                         { date: today() },
                       );
                       navigate(`/entrenamientos/${data.id}`);

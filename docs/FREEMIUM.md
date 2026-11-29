@@ -4,7 +4,7 @@
 
 Cada cuenta empieza en Gratis. La mesa de trabajo muestra el plan y cuántos planteles propios usa. El servidor aplica el límite al crear, incluso si llegan dos solicitudes a la vez. Las cuentas que ya superan el cupo conservan sus planteles y pueden seguir editándolos; crear otro requiere cupo disponible. Esta política también aplica a las bajas manuales de plan.
 
-Tras aplicar `npm run db:migrate -w packages/server` y regenerar Prisma, quien administra la base puede asignar planes por correo exacto. Ejemplo: `npm run plan:set -w packages/server -- usuario@example.com SILVER`. Los valores admitidos son `FREE`, `SILVER` y `GOLD`. No hay cambio de plan por parte del usuario ni integración de pagos en esta etapa.
+Los administradores autorizados pueden buscar la cuenta y cambiar su plan desde la [consola de administración](ADMINISTRACION.md). Los valores admitidos son `FREE`, `SILVER` y `GOLD`. Los usuarios todavía no pueden cambiar su propio plan.
 
 ## Etapa futura: suscripciones
 

@@ -24,7 +24,7 @@ export function CallupPanel({
   const [copied, setCopied] = useState('');
   const load = () =>
     api
-      .get<Response[]>(`/collaboration/formations/${formationId}/callups`)
+      .get<Response[]>(`/formations/${formationId}/callups`)
       .then((r) => setResponses(r.data))
       .catch((e) => setError(errorMessage(e)));
   useEffect(() => {
@@ -50,7 +50,7 @@ export function CallupPanel({
             setBusy(true);
             try {
               const { data } = await api.post<PersonalLink[]>(
-                `/collaboration/formations/${formationId}/callups`,
+                `/formations/${formationId}/callups`,
               );
               setLinks(data);
               await load();
@@ -116,7 +116,7 @@ export function CallupPanel({
             className="text-link"
             onClick={async () => {
               try {
-                await api.delete(`/collaboration/formations/${formationId}/callups`);
+                await api.delete(`/formations/${formationId}/callups`);
                 setLinks([]);
                 setResponses([]);
               } catch (e) {

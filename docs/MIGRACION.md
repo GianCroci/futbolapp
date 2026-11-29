@@ -1,3 +1,5 @@
+> Documento histórico de las migraciones de Prisma. El backend actual y sus migraciones Flyway viven en [misonce-backend](https://github.com/GianCroci/misonce-backend).
+
 # Actualización del espacio de trabajo
 
 No usar `prisma migrate reset` en una base con datos.

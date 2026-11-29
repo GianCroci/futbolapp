@@ -49,7 +49,7 @@ export function RosterTools({
           onClick={async () => {
             setBusy(true);
             try {
-              const { data } = await api.get(`/workspace/teams/${teamId}/export`);
+              const { data } = await api.get(`/teams/${teamId}/export`);
               downloadFile('equipo-misonce.json', JSON.stringify(data, null, 2));
             } catch (e) {
               setError(errorMessage(e));
@@ -141,7 +141,7 @@ export function RosterTools({
           onClick={async () => {
             setBusy(true);
             try {
-              await api.post(`/workspace/teams/${teamId}/import-players`, { players: rows });
+              await api.post(`/teams/${teamId}/import-players`, { players: rows });
               setOpen(false);
               refresh();
             } catch (e) {

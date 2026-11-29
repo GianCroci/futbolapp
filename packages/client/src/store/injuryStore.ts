@@ -39,19 +39,19 @@ export const useInjuryStore = create<InjuryState>((set) => ({
   },
 
   updateInjury: async (teamId, id, data: UpdateInjuryPayload) => {
-    const response = await api.put<Injury>(`/teams/${teamId}/injuries/${id}`, data);
+    const response = await api.put<Injury>(`/injuries/${id}?teamId=${encodeURIComponent(teamId)}`, data);
     set((state) => ({
       injuries: state.injuries.map((i) => (i.id === id ? response.data : i)),
     }));
   },
 
   deleteInjury: async (teamId, id) => {
-    await api.delete(`/teams/${teamId}/injuries/${id}`);
+    await api.delete(`/injuries/${id}?teamId=${encodeURIComponent(teamId)}`);
     set((state) => ({ injuries: state.injuries.filter((i) => i.id !== id) }));
   },
 
   markRecovered: async (teamId, id) => {
-    const response = await api.patch<Injury>(`/teams/${teamId}/injuries/${id}/recover`);
+    const response = await api.patch<Injury>(`/injuries/${id}/recover?teamId=${encodeURIComponent(teamId)}`);
     set((state) => ({
       injuries: state.injuries.map((i) => (i.id === id ? response.data : i)),
     }));

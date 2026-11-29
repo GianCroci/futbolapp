@@ -30,7 +30,7 @@ export function PlayerProfile({
     let active = true;
     if (player)
       api
-        .get<Profile>(`/workspace/teams/${player.teamId}/players/${player.id}/history`)
+        .get<Profile>(`/players/${player.id}/history?teamId=${encodeURIComponent(player.teamId)}`)
         .then((r) => {
           if (active) setProfile(r.data);
         })
@@ -116,7 +116,7 @@ export function PlayerProfile({
               setError('');
               try {
                 await api.patch(
-                  `/workspace/teams/${player!.teamId}/players/${player!.id}/profile`,
+                  `/players/${player!.id}/profile?teamId=${encodeURIComponent(player!.teamId)}`,
                   {
                     availability: profile.availability,
                     preferredFoot: profile.preferredFoot,

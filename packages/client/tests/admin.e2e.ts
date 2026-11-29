@@ -26,7 +26,7 @@ test('administración muestra actividad y guarda un cambio de plan', async ({ pa
   await page.route('**/api/admin/users?*', (route) =>
     route.fulfill({ json: { users: [account], total: 1, active: 1, hasNext: false } }),
   );
-  await page.route('**/api/admin/users/u1/plan', (route) => {
+  await page.route('**/api/admin/plans/u1', (route) => {
     expect(route.request().method()).toBe('PUT');
     expect(route.request().postDataJSON()).toEqual({ plan: 'GOLD', expectedPlan: 'FREE' });
     account.plan = 'GOLD';

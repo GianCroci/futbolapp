@@ -137,7 +137,7 @@ async function mockApi(page: Page) {
     else if (path === '/api/training-sessions/session-1') {
       if (method === 'PUT') training = { ...training, ...body };
       data = training;
-    } else if (path.includes('/stages/stage-')) {
+    } else if (path.startsWith('/api/training-stages/stage-') && url.searchParams.get('sessionId') === 'session-1') {
       const id = path.split('/').pop();
       training.stages = training.stages.map((s) => (s.id === id ? { ...s, ...body } : s));
       data = training.stages.find((s) => s.id === id);
@@ -156,7 +156,7 @@ async function mockApi(page: Page) {
       ];
     else if (path.endsWith('/formations') && method === 'POST')
       data = { id: 'new-formation', ...body };
-    else if (path.endsWith('/formations/new-formation'))
+    else if (path === '/api/formations/new-formation' && url.searchParams.get('teamId') === team.id)
       data = {
         id: 'new-formation',
         name: 'Mi borrador',

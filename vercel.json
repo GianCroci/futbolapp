@@ -3,17 +3,11 @@
   "framework": "vite",
   "git": { "deploymentEnabled": false },
   "installCommand": "npm ci --include=dev",
-  "buildCommand": "npm run db:generate -w packages/server && npm run build",
+  "buildCommand": "npm run build",
   "outputDirectory": "packages/client/dist",
-  "regions": ["gru1"],
-  "functions": {
-    "api/index.ts": {
-      "maxDuration": 60
-    }
-  },
   "routes": [
-    { "src": "/api(?:/.*)?", "dest": "/api" },
+    { "src": "^/api(/.*)?$", "dest": "https://misonce-api-production.onrender.com/api$1" },
     { "handle": "filesystem" },
-    { "src": "/.*", "dest": "/index.html" }
+    { "src": "^/(?!api(?:/|$)).*$", "dest": "/index.html" }
   ]
 }

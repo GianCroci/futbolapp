@@ -34,7 +34,7 @@ export const useMatchEventStore = create<MatchEventState>((set) => ({
     const version = ++fetchVersion;
     set({ isLoading: true, error: null, events: [] });
     try {
-      const response = await api.get(`/teams/${teamId}/formations/${formationId}/events`);
+      const response = await api.get(`/formations/${formationId}/events?teamId=${encodeURIComponent(teamId)}`);
       if (version !== fetchVersion) return;
       set({ events: response.data, isLoading: false });
     } catch (error: unknown) {
@@ -45,14 +45,14 @@ export const useMatchEventStore = create<MatchEventState>((set) => ({
   },
 
   createEvent: async (teamId, formationId, data) => {
-    const response = await api.post(`/teams/${teamId}/formations/${formationId}/events`, data);
+    const response = await api.post(`/formations/${formationId}/events?teamId=${encodeURIComponent(teamId)}`, data);
     set((state) => ({ events: [...state.events, response.data] }));
     return response.data;
   },
 
   updateEvent: async (teamId, formationId, eventId, data) => {
     const response = await api.put(
-      `/teams/${teamId}/formations/${formationId}/events/${eventId}`,
+      `/events/${eventId}?teamId=${encodeURIComponent(teamId)}&formationId=${encodeURIComponent(formationId)}`,
       data,
     );
     set((state) => ({
@@ -61,7 +61,7 @@ export const useMatchEventStore = create<MatchEventState>((set) => ({
   },
 
   deleteEvent: async (teamId, formationId, eventId) => {
-    await api.delete(`/teams/${teamId}/formations/${formationId}/events/${eventId}`);
+    await api.delete(`/events/${eventId}?teamId=${encodeURIComponent(teamId)}&formationId=${encodeURIComponent(formationId)}`);
     set((state) => ({
       events: state.events.filter((e) => e.id !== eventId),
     }));

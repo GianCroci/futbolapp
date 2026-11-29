@@ -56,7 +56,7 @@ export function TrainingContextPanel({ session }: { session: TrainingSession }) 
             onClick={async () => {
               setBusy(true);
               try {
-                const { data } = await api.post(`/workspace/training/${session.id}/duplicate`, {
+                const { data } = await api.post(`/training-sessions/${session.id}/duplicate`, {
                   date: today(),
                 });
                 navigate(`/entrenamientos/${data.id}`);
@@ -177,7 +177,7 @@ export function TrainingContextPanel({ session }: { session: TrainingSession }) 
                 setBusy(true);
                 setError('');
                 try {
-                  await api.put(`/workspace/training/${session.id}/attendance`, {
+                  await api.put(`/training-sessions/${session.id}/attendance`, {
                     attendance: players.map((p) => ({
                       playerId: p.id,
                       status: attendance[p.id] || 'PENDING',
